@@ -1,7 +1,10 @@
 import { photoOf } from "../data/photos.js";
 import { placeById } from "../data/places.js";
 
-/** Service worker есть только в собранном приложении: в разработке он мешал бы видеть правки. */
+/**
+ * Service worker есть только в собранном приложении: в разработке он мешал бы видеть правки.
+ * Нет его и в некоторых браузерах: встроенных в соцсети на iPhone, в приватных окнах.
+ */
 export const offlineSupported = () => import.meta.env.PROD && "serviceWorker" in navigator;
 
 export function registerWorker() {
@@ -26,15 +29,23 @@ export async function isSavedOffline(route) {
     return found.every(Boolean);
 }
 
+/** Готовый service worker. Не запустился — ошибка, а не вечное ожидание: сам ready о неудаче не сообщает. */
+async function readyWorker() {
+    await navigator.serviceWorker.register("/sw.js");
+    const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("service worker не запустился")), 15_000)),
+    ]);
+    return reg.active;
+}
+
 /**
  * Кладёт в память устройства всё, что нужно в дороге: само приложение и фото остановок.
  * Маршрут и таблица дорог уже на устройстве. Подложку карты заранее не качаем:
  * правила OpenStreetMap это запрещают.
  */
 export async function saveOffline(route) {
-    const reg = await navigator.serviceWorker.ready;
-    const worker = reg.active;
-    if (!worker) throw new Error("service worker не запущен");
+    const worker = await readyWorker();
     const photos = routePhotos(route);
     const manifest = await fetch("/offline-files.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error("нет списка файлов"))));
 

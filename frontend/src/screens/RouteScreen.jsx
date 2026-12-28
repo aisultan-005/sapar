@@ -59,7 +59,7 @@ function OfflineButton() {
 
     const save = async () => {
         if (!offlineSupported()) {
-            notify(t("offlineDev"));
+            notify(t(import.meta.env.DEV ? "offlineDev" : "offlineBrowser"));
             return;
         }
         setState("busy");

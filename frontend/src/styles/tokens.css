@@ -1,0 +1,83 @@
+/*
+ * Токены оформления. Значения — тройки RGB, чтобы Tailwind мог менять прозрачность.
+ * Контраст пар «текст — фон» проверяет tests/theme.test.js: не ниже 4,5.
+ */
+:root {
+    color-scheme: light;
+    --bg: 241 245 245;
+    --surface: 255 255 255;
+    --surface-2: 232 238 238;
+    --surface-3: 218 227 227;
+    --ink: 16 36 43;
+    --ink-2: 58 79 87;
+    --muted: 86 106 114;
+    --line: 220 229 230;
+
+    /* Бирюза — единственный цвет действия */
+    --accent: 0 114 131;
+    --accent-hover: 0 96 111;
+    --accent-soft: 216 239 241;
+    --accent-ink: 0 92 106;
+    --accent-on: 255 255 255;
+
+    /* Золото — нить маршрута */
+    --gold: 176 122 26;
+    --gold-soft: 251 240 217;
+    --gold-ink: 122 79 7;
+
+    --good: 28 124 74;
+    --good-soft: 221 243 230;
+    --good-ink: 17 96 58;
+    --warn: 180 83 9;
+    --warn-soft: 253 238 218;
+    --warn-ink: 138 63 5;
+    --bad: 185 51 38;
+    --bad-soft: 252 230 227;
+    --bad-ink: 150 36 25;
+
+    --e1: 0 1px 2px rgb(16 36 43 / .05), 0 10px 24px -18px rgb(16 36 43 / .35);
+    --e2: 0 2px 6px rgb(16 36 43 / .06), 0 24px 60px -24px rgb(16 36 43 / .45);
+    --scrim: rgb(10 21 25 / .5);
+    --map-filter: none;
+
+    --nav-h: 64px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: 10 21 25;
+    --surface: 17 33 40;
+    --surface-2: 24 45 53;
+    --surface-3: 34 60 70;
+    --ink: 232 241 242;
+    --ink-2: 189 205 209;
+    --muted: 147 167 174;
+    --line: 32 54 63;
+
+    --accent: 76 202 216;
+    --accent-hover: 118 218 229;
+    --accent-soft: 15 56 65;
+    --accent-ink: 139 225 234;
+    --accent-on: 4 38 44;
+
+    --gold: 226 180 87;
+    --gold-soft: 51 40 15;
+    --gold-ink: 241 209 144;
+
+    --good: 91 208 143;
+    --good-soft: 17 53 36;
+    --good-ink: 165 233 194;
+    --warn: 240 162 75;
+    --warn-soft: 58 38 14;
+    --warn-ink: 248 203 148;
+    --bad: 242 139 127;
+    --bad-soft: 60 26 23;
+    --bad-ink: 249 187 179;
+
+    --e1: 0 0 0 1px rgb(255 255 255 / .04), 0 12px 28px -18px rgb(0 0 0 / .8);
+    --e2: 0 0 0 1px rgb(255 255 255 / .06), 0 28px 60px -22px rgb(0 0 0 / .85);
+    --scrim: rgb(2 8 10 / .66);
+    /* Подложка OpenStreetMap светлая: в тёмной теме переворачиваем яркость, сохраняя оттенки */
+    --map-filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.88) saturate(.7);
+}

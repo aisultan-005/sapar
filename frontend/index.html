@@ -2,12 +2,26 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Sapar — Путешествия по Казахстану</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%F0%9F%8F%94%EF%B8%8F%3C%2Ftext%3E%3C%2Fsvg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sapar — маршруты по Казахстану</title>
+    <meta name="description" content="Маршруты по Казахстану с реальными дорогами: время в пути, бюджет и предупреждения о бездорожье. Работает без интернета." />
+    <meta name="theme-color" content="#F1F5F5" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://thumb.wikimedia.org" crossorigin />
+    <script>
+        /* Тема до первого кадра: иначе тёмная моргает белым */
+        (function () {
+            try {
+                var s = JSON.parse(localStorage.getItem("sapar_settings") || "{}");
+                var t = s.theme || (s.darkMode ? "dark" : "system");
+                var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.dataset.theme = dark ? "dark" : "light";
+                if (dark) document.querySelector('meta[name="theme-color"]').content = "#0A1519";
+            } catch (e) { /* хранилище недоступно — останется светлая */ }
+        })();
+    </script>
 </head>
 <body>
 <div id="root"></div>

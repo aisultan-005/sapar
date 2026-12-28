@@ -1,0 +1,51 @@
+import { photoOf } from "../data/photos.js";
+import { placeById } from "../data/places.js";
+
+/** Service worker есть только в собранном приложении: в разработке он мешал бы видеть правки. */
+export const offlineSupported = () => import.meta.env.PROD && "serviceWorker" in navigator;
+
+export function registerWorker() {
+    if (!offlineSupported()) return;
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+            /* без него приложение работает как обычный сайт */
+        });
+    });
+}
+
+const routePhotos = (route) => route.items.map((it) => photoOf(placeById(it.placeId)?.slug)?.small).filter(Boolean);
+
+/** Этот маршрут уже лежит на устройстве? Спрашиваем сам кеш, а не запоминаем отдельно. */
+export async function isSavedOffline(route) {
+    if (!offlineSupported() || !(await caches.has("sapar-app-v1"))) return false;
+    const any = { ignoreVary: true };
+    const app = await caches.open("sapar-app-v1");
+    if (!(await app.match("/__offline", any))) return false;
+    const photos = await caches.open("sapar-photos-v1");
+    const found = await Promise.all(routePhotos(route).map((url) => photos.match(url, any)));
+    return found.every(Boolean);
+}
+
+/**
+ * Кладёт в память устройства всё, что нужно в дороге: само приложение и фото остановок.
+ * Маршрут и таблица дорог уже на устройстве. Подложку карты заранее не качаем:
+ * правила OpenStreetMap это запрещают.
+ */
+export async function saveOffline(route) {
+    const reg = await navigator.serviceWorker.ready;
+    const worker = reg.active;
+    if (!worker) throw new Error("service worker не запущен");
+    const photos = routePhotos(route);
+    const manifest = await fetch("/offline-files.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error("нет списка файлов"))));
+
+    return new Promise((resolve, reject) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => reject(new Error("время вышло")), 45_000);
+        channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timer);
+            if (data?.ok) resolve(data);
+            else reject(new Error(data?.error || "не сохранилось"));
+        };
+        worker.postMessage({ type: "SAVE_OFFLINE", files: manifest, photos }, [channel.port2]);
+    });
+}

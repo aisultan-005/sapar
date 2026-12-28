@@ -1,6 +1,6 @@
-import { allLocations, nearbyPlaces } from "../data/locations.js";
+import { places, placeById } from "../data/places.js";
 
-/** Коэффициент «дорога длиннее прямой»: по горным трассам Казахстана ~1.25–1.35. */
+/** Коэффициент «дорога длиннее прямой» для мест, которых нет в таблице дорог. */
 export const ROAD_FACTOR = 1.3;
 
 const toRad = (deg) => (deg * Math.PI) / 180;
@@ -25,57 +25,51 @@ export const isValidCoords = (c) =>
     c[0] >= 39 && c[0] <= 57 &&
     c[1] >= 45 && c[1] <= 89;
 
-const normalize = (s) =>
+/** Приводит строку к виду для поиска: регистр, ё, казахские буквы и знаки не мешают. */
+export const normalizeText = (s) =>
     String(s || "")
         .toLowerCase()
         .replace(/ё/g, "е")
-        .replace(/[«»"'().,:;!?—–-]/g, " ")
+        .replace(/[«»"'’“”().,:;!?—–-]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
 
-const CATALOG = [...allLocations, ...nearbyPlaces];
+const searchIndex = places.map((place) => ({
+    place,
+    names: [...Object.values(place.name), ...(place.aliases ?? [])].map(normalizeText),
+}));
 
-/** Ищет место из каталога по id или по названию (включение строки в обе стороны). */
-export const findLocation = ({ locId, title } = {}) => {
-    if (locId != null) {
-        const byId = CATALOG.find((l) => l.id === Number(locId));
-        if (byId) return byId;
-    }
-    const t = normalize(title);
+/** Ищет место каталога по id или по названию на любом из трёх языков. */
+export const findLocation = ({ placeId, locId, title } = {}) => {
+    const byId = placeById(placeId ?? locId ?? NaN);
+    if (byId) return byId;
+    const t = normalizeText(title);
     if (t.length < 4) return null;
-    return (
-        CATALOG.find((l) => normalize(l.name) === t) ||
-        CATALOG.find((l) => {
-            const n = normalize(l.name);
-            return n.length >= 4 && (t.includes(n) || n.includes(t));
-        }) ||
-        null
-    );
-};
-
-/** Дополняет пункт маршрута координатами (и locId), если их можно определить. */
-export const enrichItem = (item) => {
-    if (isValidCoords(item.coords)) return item;
-    const loc = findLocation(item);
-    if (!loc || !isValidCoords(loc.coords)) return item;
-    return { ...item, coords: loc.coords, locId: item.locId ?? loc.id };
-};
-
-/**
- * Длина маршрута по дорогам (приблизительно): сумма отрезков между соседними
- * пунктами с координатами × ROAD_FACTOR. Возвращает { km, measured } —
- * measured=false, если координат не хватило ни на один отрезок.
- */
-export const routeDistanceKm = (items = []) => {
-    const points = items.map((it) => it.coords).filter(isValidCoords);
-    if (points.length < 2) return { km: 0, measured: false };
-    let km = 0;
-    for (let i = 1; i < points.length; i++) {
-        km += haversineKm(points[i - 1], points[i]);
+    const exact = searchIndex.find(({ names }) => names.includes(t));
+    if (exact) return exact.place;
+    // «Озеро Каинды и окрестности» → Каинды. Сначала самые длинные совпадения.
+    let best = null;
+    for (const { place, names } of searchIndex) {
+        for (const n of names) {
+            if (n.length >= 5 && t.includes(n) && n.length > (best?.len ?? 0)) best = { place, len: n.length };
+        }
     }
-    return { km: Math.round(km * ROAD_FACTOR), measured: true };
+    return best?.place ?? null;
 };
 
-/** "2.3 км" / "850 м" */
-export const formatDistance = (km) =>
-    km < 1 ? `${Math.round(km * 1000)} м` : km < 10 ? `${km.toFixed(1)} км` : `${Math.round(km)} км`;
+/** Поиск по каталогу для строки поиска: название, псевдоним, регион или подзаголовок. */
+export const searchPlaces = (query, regions) => {
+    const q = normalizeText(query);
+    if (!q) return places;
+    return searchIndex
+        .map(({ place, names }) => {
+            const starts = names.some((n) => n.startsWith(q));
+            const inName = starts || names.some((n) => n.includes(q));
+            const rest = [...Object.values(place.lead), ...Object.values(regions?.[place.region] ?? {})].map(normalizeText);
+            const inRest = !inName && rest.some((n) => n.includes(q));
+            return { place, score: starts ? 3 : inName ? 2 : inRest ? 1 : 0 };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((x) => x.place);
+};

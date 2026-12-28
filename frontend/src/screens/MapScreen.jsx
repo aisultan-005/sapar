@@ -1,332 +1,241 @@
-import { useEffect, useMemo } from "react";
-import { MapContainer, TileLayer, Marker, Popup, ZoomControl, Polyline, useMap } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import { MapPin, Star, Navigation } from "lucide-react";
-import OrnamentPattern from "../components/ui/OrnamentPattern";
-import { TEAL, TEAL_DARK, GOLD } from "../constants/theme";
-import { allLocations, nearbyPlaces } from "../data/locations";
-import { useLang } from "../i18n/LanguageContext";
-import { findLocation, isValidCoords } from "../lib/geo";
-import { computeSummary, countDays, itemDay } from "../lib/route";
+import { useMemo, useRef, useState } from "react";
+import { LocateFixed, Maximize, Minus, Plus, Route as RouteIcon, X } from "lucide-react";
+import { Marker } from "react-leaflet";
+import { Link, useSearchParams } from "react-router-dom";
+import { cityById } from "../data/cities.js";
+import { categories } from "../data/filters.js";
+import { placeBySlug, places } from "../data/places.js";
+import { useDesktop } from "../hooks/useMedia.js";
+import { useTitle } from "../hooks/usePage.js";
+import { useLang } from "../i18n/LanguageContext.jsx";
+import { clusterPlaces } from "../lib/cluster.js";
+import { placeWarning, roadFrom, tripOrder, visiblePlaces } from "../lib/place.js";
+import { itemPoint } from "../lib/schedule.js";
+import { useApp } from "../state/AppState.jsx";
+import { useShapes } from "../state/route.js";
+import MapSheet from "../components/map/MapSheet.jsx";
+import MapView, { RouteLines, RouteStops } from "../components/map/MapView.jsx";
+import { clusterPin, mePin, placePin } from "../components/map/pins.jsx";
+import { PlaceRow, RoadLine, WarningBadge } from "../components/place/PlaceCard.jsx";
+import TripPreview from "../components/trip/TripPreview.jsx";
+import Photo from "../components/ui/Photo.jsx";
+import { Empty, Segmented } from "../components/ui/controls.jsx";
+import { AddToRouteButton } from "../components/place/AddToRoute.jsx";
 
-// Центр карты — географический центр Казахстана
-const KZ_CENTER = [48.0196, 66.9237];
-const KZ_ZOOM = 5;
-
-/**
- * Создаём кастомный SVG-маркер в стиле приложения (бирюзовая капля + золотая точка).
- * Используем L.divIcon чтобы рендерить через HTML/CSS.
- */
-const createMarkerIcon = (color = TEAL) =>
-    L.divIcon({
-        className: "sapar-marker",
-        html: `
-            <div style="
-                position: relative;
-                width: 32px;
-                height: 40px;
-                filter: drop-shadow(0 4px 6px rgba(0,0,0,0.25));
-            ">
-                <svg viewBox="0 0 32 40" width="32" height="40" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M16 0 C7.16 0, 0 7.16, 0 16 C0 28, 16 40, 16 40 C16 40, 32 28, 32 16 C32 7.16, 24.84 0, 16 0 Z"
-                          fill="${color}" />
-                    <circle cx="16" cy="15" r="5" fill="#fff" />
-                    <circle cx="16" cy="15" r="2.5" fill="${GOLD}" />
-                </svg>
-            </div>
-        `,
-        iconSize: [32, 40],
-        iconAnchor: [16, 40],
-        popupAnchor: [0, -38],
-    });
-
-/** Нумерованный маркер остановки маршрута. */
-const createStopIcon = (n) =>
-    L.divIcon({
-        className: "sapar-marker",
-        html: `
-            <div style="
-                width: 30px; height: 30px; border-radius: 50%;
-                background: ${TEAL_DARK}; color: #fff;
-                border: 3px solid ${GOLD};
-                display: flex; align-items: center; justify-content: center;
-                font: 700 13px/1 system-ui, sans-serif;
-                box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-            ">${n}</div>
-        `,
-        iconSize: [30, 30],
-        iconAnchor: [15, 15],
-        popupAnchor: [0, -16],
-    });
-
-/** Подгоняет масштаб карты под переданные точки. */
-const FitBounds = ({ points }) => {
-    const map = useMap();
-    const key = points.map((p) => p.join(",")).join("|");
-    useEffect(() => {
-        if (points.length === 0) return;
-        if (points.length === 1) {
-            map.setView(points[0], 10);
-        } else {
-            map.fitBounds(points, { padding: [40, 40], maxZoom: 12 });
-        }
-    }, [map, key]);
-    return null;
-};
-
-const MapScreen = ({ onLocationTap, routeItems = [], mode = "all", onModeChange }) => {
-    const { t, tn } = useLang();
-
-    // Все места с координатами
-    const allMarkers = useMemo(() => {
-        const all = [...allLocations, ...nearbyPlaces];
-        return all.filter((p) => isValidCoords(p.coords));
-    }, []);
-
-    // Остановки маршрута с координатами (нумерация — по порядку в маршруте)
-    const routeStops = useMemo(
-        () =>
-            routeItems
-                .map((item, i) => ({ item, n: i + 1 }))
-                .filter(({ item }) => isValidCoords(item.coords)),
-        [routeItems]
-    );
-    const routePoints = routeStops.map(({ item }) => item.coords);
-    const hasRoute = routePoints.length > 0;
-    const showRoute = mode === "route" && hasRoute;
-    const summary = useMemo(() => computeSummary(routeItems), [routeItems]);
-
+function SelectedCard({ place, onClose }) {
+    const { t, L } = useLang();
+    const { city } = useApp();
+    const leg = roadFrom(city, place);
     return (
-        <div className="flex flex-col h-full" style={{ background: "#FAFAF7" }}>
-            {/* ── Header ── */}
-            <div
-                className="relative px-5 pt-6 pb-8 rounded-b-3xl overflow-hidden"
-                style={{
-                    background: `linear-gradient(135deg, ${TEAL} 0%, ${TEAL_DARK} 100%)`,
-                    zIndex: 500,
-                }}
-            >
-                <OrnamentPattern opacity={0.08} color="#fff" />
-                <div className="relative z-10 flex items-center justify-between">
-                    <div>
-                        <p
-                            className="text-xs tracking-wider uppercase font-medium"
-                            style={{ color: "#A5F3FC", letterSpacing: "0.18em" }}
-                        >
-                            {t("mapEyebrow")}
-                        </p>
-                        <h1 className="text-white text-2xl font-bold mt-1 font-display">
-                            {t("mapTitle")}
-                        </h1>
-                    </div>
-                    <div
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full"
-                        style={{ background: "rgba(255,255,255,0.18)" }}
-                    >
-                        <Navigation size={13} color="#fff" />
-                        <span className="text-xs font-semibold text-white">
-                            {showRoute ? routeStops.length : allMarkers.length}
-                        </span>
-                    </div>
-                </div>
-
-                {/* Переключатель: все места / маршрут */}
-                {hasRoute && onModeChange && (
-                    <div
-                        className="relative z-10 mt-4 grid grid-cols-2 gap-1 p-1 rounded-2xl"
-                        style={{ background: "rgba(255,255,255,0.15)" }}
-                        role="tablist"
-                    >
-                        {[
-                            { value: "all",   label: t("mapAllPlaces") },
-                            { value: "route", label: t("mapRoute") },
-                        ].map((opt) => {
-                            const active = (showRoute ? "route" : "all") === opt.value;
-                            return (
-                                <button
-                                    key={opt.value}
-                                    role="tab"
-                                    aria-selected={active}
-                                    onClick={() => onModeChange(opt.value)}
-                                    className="py-1.5 rounded-xl text-xs font-semibold transition-all"
-                                    style={{
-                                        background: active ? "#fff" : "transparent",
-                                        color: active ? TEAL_DARK : "rgba(255,255,255,0.9)",
-                                    }}
-                                >
-                                    {opt.label}
-                                </button>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
-
-            {/* ── Map ── */}
-            <div
-                className="flex-1 relative overflow-hidden"
-                style={{ marginTop: -16, borderRadius: "24px 24px 0 0", background: "#fff" }}
-            >
-                <MapContainer
-                    center={KZ_CENTER}
-                    zoom={KZ_ZOOM}
-                    minZoom={4}
-                    maxZoom={17}
-                    scrollWheelZoom={true}
-                    zoomControl={false}
-                    style={{
-                        width: "100%",
-                        height: "100%",
-                        borderRadius: "24px 24px 0 0",
-                    }}
-                >
-                    <TileLayer
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    />
-                    <ZoomControl position="bottomright" />
-
-                    {showRoute && <FitBounds points={routePoints} />}
-
-                    {showRoute && (
-                        <Polyline
-                            positions={routePoints}
-                            pathOptions={{ color: TEAL_DARK, weight: 4, opacity: 0.85, dashArray: "8 8" }}
-                        />
-                    )}
-
-                    {showRoute && routeStops.map(({ item, n }) => {
-                        const loc = findLocation(item);
-                        return (
-                            <Marker key={item.id} position={item.coords} icon={createStopIcon(n)}>
-                                <Popup closeButton={false} className="sapar-popup">
-                                    <div style={{ minWidth: 180, padding: 4 }}>
-                                        <p style={{ fontSize: 10, color: TEAL_DARK, margin: 0, fontWeight: 700 }}>
-                                            {t("mapStop")} {n} · {t("dayN").replace("{n}", itemDay(item))} · {item.time}
-                                        </p>
-                                        <p className="font-bold text-sm" style={{ color: "#1F2937", margin: "4px 0" }}>
-                                            {item.title}
-                                        </p>
-                                        {item.subtitle && (
-                                            <p style={{ fontSize: 11, color: "#9CA3AF", margin: 0 }}>
-                                                {item.subtitle}
-                                            </p>
-                                        )}
-                                        {loc && onLocationTap && (
-                                            <button
-                                                onClick={() => onLocationTap(loc)}
-                                                style={{
-                                                    marginTop: 8, width: "100%", padding: "6px 10px",
-                                                    background: `linear-gradient(135deg, ${TEAL}, ${TEAL_DARK})`,
-                                                    color: "#fff", fontSize: 12, fontWeight: 700,
-                                                    borderRadius: 10, border: "none", cursor: "pointer",
-                                                }}
-                                            >
-                                                {t("mapOpen")}
-                                            </button>
-                                        )}
-                                    </div>
-                                </Popup>
-                            </Marker>
-                        );
-                    })}
-
-                    {!showRoute && allMarkers.map((place) => (
-                        <Marker
-                            key={place.id}
-                            position={place.coords}
-                            icon={createMarkerIcon(place.color || TEAL)}
-                        >
-                            <Popup closeButton={false} className="sapar-popup">
-                                <div style={{ minWidth: 200, padding: 4 }}>
-                                    <p
-                                        className="font-bold text-sm"
-                                        style={{ color: "#1F2937", margin: 0, marginBottom: 4 }}
-                                    >
-                                        {place.name}
-                                    </p>
-                                    <p
-                                        style={{
-                                            fontSize: 11,
-                                            color: "#9CA3AF",
-                                            margin: 0,
-                                            marginBottom: 8,
-                                        }}
-                                    >
-                                        {place.subtitle}
-                                    </p>
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: 4,
-                                            marginBottom: 10,
-                                        }}
-                                    >
-                                        <Star size={11} fill={GOLD} color={GOLD} />
-                                        <span
-                                            style={{
-                                                fontSize: 11,
-                                                color: "#374151",
-                                                fontWeight: 600,
-                                            }}
-                                        >
-                                            {place.rating}
-                                        </span>
-                                        <span style={{ fontSize: 10, color: "#9CA3AF" }}>
-                                            ({place.reviews})
-                                        </span>
-                                    </div>
-                                    <button
-                                        onClick={() => onLocationTap && onLocationTap(place)}
-                                        style={{
-                                            width: "100%",
-                                            padding: "8px 12px",
-                                            background: `linear-gradient(135deg, ${TEAL}, ${TEAL_DARK})`,
-                                            color: "#fff",
-                                            fontSize: 12,
-                                            fontWeight: 700,
-                                            borderRadius: 10,
-                                            border: "none",
-                                            cursor: "pointer",
-                                            display: "flex",
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                            gap: 6,
-                                            boxShadow: `0 4px 12px ${TEAL}40`,
-                                        }}
-                                    >
-                                        <MapPin size={13} />
-                                        {t("mapOpen")}
-                                    </button>
-                                </div>
-                            </Popup>
-                        </Marker>
-                    ))}
-                </MapContainer>
-
-                {/* Легенда */}
-                <div
-                    className="absolute bottom-4 left-4 rounded-2xl bg-white px-3 py-2 flex items-center gap-2"
-                    style={{
-                        boxShadow: "0 4px 16px rgba(31,41,55,0.15)",
-                        zIndex: 1000,
-                    }}
-                >
-                    <div
-                        className="rounded-full"
-                        style={{ width: 8, height: 8, background: TEAL }}
-                    />
-                    <span className="text-xs font-semibold text-ink">
-                        {showRoute
-                            ? `${tn("days", countDays(routeItems))} · ${summary.distanceKm} км`
-                            : t("mapHint")}
-                    </span>
+        <article className="anim-rise card absolute inset-x-3 bottom-3 z-[800] flex gap-3 p-3 sm:left-auto sm:right-4 sm:w-[400px]">
+            <Link to={`/place/${place.slug}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
+                <Photo place={place} sizes="112px" className="h-full min-h-[124px] w-[104px] rounded-[16px]" />
+            </Link>
+            <div className="flex min-w-0 flex-1 flex-col">
+                <h2 className="pr-10 text-base font-bold leading-snug">{L(place.name)}</h2>
+                <RoadLine leg={leg} className="mt-1" />
+                <WarningBadge warning={placeWarning(place, leg.gapKm)} className="mt-1.5 self-start" />
+                <div className="mt-auto flex gap-2 pt-3">
+                    <Link to={`/place/${place.slug}`} className="btn btn-plain flex-1 px-3">{t("openPlace")}</Link>
+                    <AddToRouteButton place={place} className="flex-1 px-3" compact />
                 </div>
             </div>
+            <button type="button" onClick={onClose} aria-label={t("close")} className="icon-btn absolute right-1.5 top-1.5 text-muted hover:text-ink">
+                <X size={20} />
+            </button>
+        </article>
+    );
+}
+
+export default function MapScreen() {
+    const { t, tn, km, dur } = useLang();
+    const { city, trip, notify } = useApp();
+    const [params, setParams] = useSearchParams();
+    const desktop = useDesktop();
+    const map = useRef(null);
+    const hasRoute = trip.route.items.length > 0;
+    const mode = params.get("view") === "route" && hasRoute ? "route" : "places";
+    const selected = placeBySlug(params.get("place"));
+    const [cat, setCat] = useState(null);
+    const [snap, setSnap] = useState("half");
+    const [zoom, setZoom] = useState(5);
+    const [me, setMe] = useState(null);
+    useTitle(t("navMap"));
+
+    const update = (next) => {
+        const q = new URLSearchParams(params);
+        for (const [k, v] of Object.entries(next)) v == null ? q.delete(k) : q.set(k, v);
+        setParams(q, { replace: true });
+    };
+    const select = (place) => update({ place: place?.slug ?? null });
+
+    const list = useMemo(() => {
+        const base = visiblePlaces(places, city);
+        return tripOrder(cat ? base.filter((p) => p.cats.includes(cat)) : base, city);
+    }, [city, cat]);
+    const groups = useMemo(() => {
+        const list = places.filter((p) => (!cat || p.cats.includes(cat)) && p.id !== selected?.id);
+        return clusterPlaces(list, zoom);
+    }, [cat, zoom, selected]);
+    const shapes = useShapes(trip.schedule, trip.route.start, trip.onRoads);
+
+    const routePoints = useMemo(
+        () => [cityById(trip.route.start).coords, ...trip.route.items.map(itemPoint).filter(Boolean).map((p) => p.coords)],
+        [trip.route]
+    );
+    const [startPlace] = useState(selected);
+    const points = mode === "route" ? routePoints : startPlace ? [startPlace.coords] : list.map((x) => x.place.coords);
+
+    const locate = () => {
+        if (!navigator.geolocation) return notify(t("cityLocateFail"));
+        return navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+                const here = [coords.latitude, coords.longitude];
+                setMe(here);
+                map.current?.setView(here, 11);
+            },
+            () => notify(t("cityLocateFail")),
+            { timeout: 10_000, maximumAge: 60_000 }
+        );
+    };
+
+    // Сколько карты закрывает шторка: точки не должны прятаться под ней
+    const below = desktop ? 70 : snap === "peek" ? 150 : 400;
+
+    const modes = (
+        <Segmented
+            label={t("navMap")}
+            value={mode}
+            onChange={(v) => update({ view: v === "route" ? "route" : null, place: null })}
+            options={[{ value: "places", label: t("mapPlaces") }, { value: "route", label: t("mapRoute") }]}
+        />
+    );
+    const chips = mode === "places" && (
+        <div className="rail pb-2 lg:!-mx-4 lg:!px-4" role="group" aria-label={t("places")}>
+            <button type="button" className="chip bg-surface-2 shadow-none" aria-pressed={cat === null} onClick={() => setCat(null)}>{t("catAll")}</button>
+            {categories.map((c) => (
+                <button key={c.id} type="button" className="chip bg-surface-2 shadow-none" aria-pressed={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
+                    {t(c.labelKey)}
+                </button>
+            ))}
         </div>
     );
-};
+    const body = mode === "route" ? (
+        <div className="px-2 pt-2">
+            <p className="num mb-4 text-sm font-semibold text-ink-2">
+                {tn("days", trip.schedule.days.length)} · {km(trip.schedule.km)} · {dur(trip.schedule.driveMin)} {t("onRoad")}
+            </p>
+            <TripPreview schedule={trip.schedule} start={trip.route.start} />
+            <Link to="/route" className="btn btn-soft mt-5 w-full">{t("openRoute")}</Link>
+        </div>
+    ) : (
+        <ul>
+            {list.map(({ place, leg }) => (
+                <li key={place.id}>
+                    <PlaceRow
+                        place={place}
+                        leg={leg}
+                        active={selected?.id === place.id}
+                        onClick={() => {
+                            select(place);
+                            map.current?.setView(place.coords, Math.max(map.current.getZoom(), place.city ? 11 : 8));
+                        }}
+                    />
+                </li>
+            ))}
+        </ul>
+    );
 
-export default MapScreen;
+    const tool = "icon-btn bg-surface text-ink shadow-e2 hover:bg-surface-2";
+
+    return (
+        <div className="map-screen relative flex overflow-hidden">
+            <h1 className="sr-only">{t("navMap")}</h1>
+            {desktop && (
+                <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-surface">
+                    <div className="space-y-3 p-4 pb-1">{modes}{chips}</div>
+                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
+                        {!hasRoute && mode === "route" ? <Empty icon={<RouteIcon size={30} />} title={t("routeEmpty")} hint={t("routeEmptyHint")} /> : body}
+                    </div>
+                </aside>
+            )}
+            <div className="absolute inset-0 lg:static lg:min-w-0 lg:flex-1">
+                <MapView
+                    points={points}
+                    fitKey={`${mode}-${mode === "route" ? trip.route.items.map((i) => i.id).join() : `${cat}-${city}`}`}
+                    padding={desktop ? [48, 48, 48, 48] : [48, 48, 400, 48]}
+                    onZoom={setZoom}
+                    onClick={() => selected && select(null)}
+                    onMap={(m) => (map.current = m)}
+                    attribution={desktop ? "bottomright" : "topleft"}
+                >
+                    {mode === "route" ? (
+                        <>
+                            <RouteLines shapes={shapes} />
+                            <RouteStops schedule={trip.schedule} start={trip.route.start} onSelect={select} />
+                        </>
+                    ) : (
+                        <>
+                            {groups.map((g) =>
+                                g.places.length === 1 ? (
+                                    <PlacePin key={g.places[0].id} place={g.places[0]} onSelect={select} />
+                                ) : (
+                                    <GroupPin key={g.places.map((p) => p.id).join()} group={g} onOpen={(pts) => map.current?.fitBounds(pts, { paddingTopLeft: [70, 70], paddingBottomRight: [70, below], maxZoom: 13 })} />
+                                )
+                            )}
+                            {selected && <PlacePin key={`on-${selected.id}`} place={selected} active onSelect={select} />}
+                        </>
+                    )}
+                    {me && <Marker position={me} icon={mePin} alt={t("mapLocate")} keyboard={false} />}
+                </MapView>
+                <div className="absolute right-3 top-3 z-[600] flex flex-col gap-2 lg:right-4 lg:top-4">
+                    <button type="button" className={tool} onClick={locate} aria-label={t("mapLocate")}><LocateFixed size={20} /></button>
+                    <button type="button" className={`${tool} hidden lg:inline-flex`} onClick={() => map.current?.zoomIn()} aria-label={t("mapZoomIn")}><Plus size={20} /></button>
+                    <button type="button" className={`${tool} hidden lg:inline-flex`} onClick={() => map.current?.zoomOut()} aria-label={t("mapZoomOut")}><Minus size={20} /></button>
+                    <button
+                        type="button"
+                        className={tool}
+                        aria-label={t("mapFit")}
+                        onClick={() => map.current?.fitBounds(mode === "route" ? routePoints : list.map((x) => x.place.coords), { paddingTopLeft: [48, 48], paddingBottomRight: [48, below], maxZoom: 12 })}
+                    >
+                        <Maximize size={19} />
+                    </button>
+                </div>
+            </div>
+            {!desktop && (
+                <MapSheet
+                    snap={snap}
+                    onSnap={setSnap}
+                    hidden={Boolean(selected)}
+                    header={<div className="space-y-3 px-4 pb-1">{hasRoute && modes}{chips}</div>}
+                >
+                    {body}
+                </MapSheet>
+            )}
+            {selected && <SelectedCard key={selected.id} place={selected} onClose={() => select(null)} />}
+        </div>
+    );
+}
+
+function PlacePin({ place, active, onSelect }) {
+    const { L } = useLang();
+    const icon = useMemo(() => placePin(place.kind, active), [place.kind, active]);
+    return (
+        <Marker
+            position={place.coords}
+            icon={icon}
+            alt={L(place.name)}
+            title={L(place.name)}
+            zIndexOffset={active ? 1000 : place.city ? 100 : 0}
+            eventHandlers={{ click: () => onSelect(place) }}
+        />
+    );
+}
+
+/** Несколько мест рядом: по нажатию карта приближается так, чтобы их стало видно. */
+function GroupPin({ group, onOpen }) {
+    const { tn, L } = useLang();
+    const icon = useMemo(() => clusterPin(group.places.length), [group.places.length]);
+    const label = `${tn("places", group.places.length)}: ${group.places.map((p) => L(p.name)).join(", ")}`;
+    return <Marker position={group.coords} icon={icon} alt={label} title={label} zIndexOffset={50} eventHandlers={{ click: () => onOpen(group.places.map((p) => p.coords)) }} />;
+}

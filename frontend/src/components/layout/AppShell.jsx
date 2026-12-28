@@ -1,0 +1,116 @@
+import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState } from "react";
+import { WifiOff } from "lucide-react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { showClerk } from "../../constants/clerk.js";
+import { useScrollMemory } from "../../hooks/usePage.js";
+import { useOnline } from "../../hooks/useMedia.js";
+import { useApp } from "../../state/AppState.jsx";
+import { useLang } from "../../i18n/LanguageContext.jsx";
+import HomeScreen from "../../screens/HomeScreen.jsx";
+import CitySheet from "../trip/CitySheet.jsx";
+import PlannerSheet from "../trip/PlannerSheet.jsx";
+import TemplateSheet from "../trip/TemplateSheet.jsx";
+import LoadBoundary from "./LoadBoundary.jsx";
+import { BottomNav, TopBar } from "./Nav.jsx";
+
+const PlaceScreen = lazy(() => import("../../screens/PlaceScreen.jsx"));
+const MapScreen = lazy(() => import("../../screens/MapScreen.jsx"));
+const RouteScreen = lazy(() => import("../../screens/RouteScreen.jsx"));
+const SavedScreen = lazy(() => import("../../screens/SavedScreen.jsx"));
+const ProfileScreen = lazy(() => import("../../screens/ProfileScreen.jsx"));
+const SharedScreen = lazy(() => import("../../screens/SharedScreen.jsx"));
+const AuthScreen = lazy(() => import("../../screens/AuthScreen.jsx"));
+const NotFoundScreen = lazy(() => import("../../screens/NotFoundScreen.jsx"));
+
+const SheetsContext = createContext(null);
+export const useSheets = () => useContext(SheetsContext);
+
+function OfflineBar() {
+    const online = useOnline();
+    const { t } = useLang();
+    if (online) return null;
+    return (
+        <p role="status" className="flex items-center justify-center gap-2 bg-warn-soft px-4 py-2 text-center text-sm font-medium text-warn-ink">
+            <WifiOff size={16} className="shrink-0" aria-hidden="true" />
+            {t("offlineNow")}
+        </p>
+    );
+}
+
+export default function AppShell() {
+    const { t } = useLang();
+    const { trip, city, updateSettings, notify } = useApp();
+    const [planner, setPlanner] = useState(null);
+    const [template, setTemplate] = useState(null);
+    const [cityOpen, setCityOpen] = useState(false);
+    const navigate = useNavigate();
+    const location = useLocation();
+    useScrollMemory();
+
+    /** Новый маршрут вместо текущего. Старый можно вернуть одной кнопкой. */
+    const takeRoute = useCallback(
+        (route, message) => {
+            const before = trip.route;
+            trip.setRoute(route);
+            setPlanner(null);
+            setTemplate(null);
+            navigate("/route");
+            notify(message ?? t(before.items.length ? "routeReplaced" : "routeSaved"), before.items.length ? { undo: () => trip.setRoute(before) } : {});
+        },
+        [trip, navigate, notify, t]
+    );
+
+    const sheets = useMemo(
+        () => ({
+            openCity: () => setCityOpen(true),
+            openPlanner: (days) => setPlanner({ days }),
+            openTemplate: setTemplate,
+            takeRoute,
+        }),
+        [takeRoute]
+    );
+
+    const pickCity = (id) => {
+        updateSettings({ city: id });
+        // Пустой маршрут просто переезжает, заполненный меняют на его экране
+        if (!trip.route.items.length) trip.patch({ start: id });
+    };
+
+    const onMap = location.pathname === "/map";
+    const onPlace = location.pathname.startsWith("/place/");
+
+    return (
+        <SheetsContext.Provider value={sheets}>
+            <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[1400] focus:rounded-full focus:bg-ink focus:px-4 focus:py-3 focus:text-bg">
+                {t("skip")}
+            </a>
+            <TopBar />
+            {!onMap && <OfflineBar />}
+            <main id="main" tabIndex={-1} className="outline-none">
+                <LoadBoundary resetKey={location.pathname}>
+                    <Suspense fallback={<div className="min-h-[70dvh]" aria-busy="true" />}>
+                        <Routes>
+                            <Route path="/" element={<HomeScreen />} />
+                            <Route path="/place/:slug" element={<PlaceScreen />} />
+                            <Route path="/map" element={<MapScreen />} />
+                            <Route path="/route" element={<RouteScreen />} />
+                            <Route path="/saved" element={<SavedScreen />} />
+                            <Route path="/profile" element={<ProfileScreen />} />
+                            <Route path="/shared" element={<SharedScreen />} />
+                            <Route path="/sign-in/*" element={showClerk ? <AuthScreen mode="in" /> : <Navigate to="/profile" replace />} />
+                            <Route path="/sign-up/*" element={showClerk ? <AuthScreen mode="up" /> : <Navigate to="/profile" replace />} />
+                            <Route path="*" element={<NotFoundScreen />} />
+                        </Routes>
+                    </Suspense>
+                </LoadBoundary>
+            </main>
+            {!onPlace && <BottomNav />}
+
+            {template && <TemplateSheet tpl={template} onClose={() => setTemplate(null)} onTake={(r) => takeRoute(r)} />}
+            {planner && (
+                <PlannerSheet initialDays={planner.days} onClose={() => setPlanner(null)} onPlan={takeRoute} onCity={() => setCityOpen(true)} />
+            )}
+            <CitySheet key={cityOpen ? "open" : "closed"} open={cityOpen} value={city} onPick={pickCity} onClose={() => setCityOpen(false)} />
+        </SheetsContext.Provider>
+    );
+}

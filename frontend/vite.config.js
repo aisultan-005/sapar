@@ -1,12 +1,24 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
+/** Список файлов сборки: по нему кнопка «Сохранить офлайн» знает, что класть в память. */
+const offlineFiles = () => ({
+    name: "sapar-offline-files",
+    apply: "build",
+    generateBundle(_, bundle) {
+        // Шрифты нужны только с кириллицей и латиницей: греческий и вьетнамский в приложении не встречаются
+        const skip = /(greek|vietnamese|latin-ext|extra)-wght.*\.woff2$|\.map$/;
+        const files = Object.keys(bundle).filter((f) => f !== "index.html" && !skip.test(f)).map((f) => `/${f}`);
+        this.emitFile({ type: "asset", fileName: "offline-files.json", source: JSON.stringify(["/icon-192.png", ...files]) });
+    },
+});
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, ".", "");
     const backendPort = env.SAPAR_BACKEND_PORT || "5000";
 
     return {
-        plugins: [react()],
+        plugins: [react(), offlineFiles()],
         server: {
             host: "0.0.0.0",
             port: 3000,

@@ -7,6 +7,7 @@ import {
     normalizeItems,
     mockFromPreferences,
     buildPrompt,
+    CATALOG,
 } from "../src/services/aiRoute.service.js";
 
 test("resolveDays: из days, из строки duration, ограничение 1…7", () => {
@@ -49,7 +50,7 @@ test("normalizeItems: координаты из каталога, валидац
     );
     assert.equal(items[0].time, "09:00");
     assert.equal(items[0].locId, 5);
-    assert.deepEqual(items[0].coords, [43.355, 79.075]);
+    assert.deepEqual(items[0].coords, [43.3564, 79.0545], "точка подъезда из каталога");
     assert.equal(items[1].icon, "nature");
     assert.match(items[1].time, /^\d\d:\d\d$/);
     assert.deepEqual(items[1].coords, [43.3, 79.1]);
@@ -88,6 +89,25 @@ test("buildPrompt содержит число дней, язык и катало
 
 test("mockFromPreferences: места по интересам идут раньше остальных", () => {
     const r = mockFromPreferences({ tags: ["История"], days: 2, lang: "РУС" });
-    const places = r.items.filter((it) => it.locId).map((it) => it.title);
-    assert.deepEqual(places.slice(0, 3).sort(), ["Байконур", "Тараз", "Туркестан"]);
+    const history = new Set(CATALOG.filter((l) => l.tags.includes("История")).map((l) => l.id));
+    const ids = r.items.filter((it) => it.locId).map((it) => it.locId);
+    assert.ok(ids.length >= 3);
+    assert.ok(ids.slice(0, 3).every((id) => history.has(id)), String(ids));
+});
+
+test("маршрут начинается из города, который выбрал человек", () => {
+    const start = { name: "Астана", coords: [51.1283, 71.4305] };
+    const r = mockFromPreferences({ tags: ["Природа"], days: 1, lang: "РУС", start });
+    assert.deepEqual(r.items[0].coords, start.coords);
+    const first = r.items.find((it) => it.locId);
+    assert.ok(first.coords[0] > 49, `первое место рядом с Астаной, а не с Алматы: ${first.title}`);
+    assert.match(buildPrompt(sanitizePreferences({ start })), /выезд из города Астана/);
+    assert.equal(sanitizePreferences({ start: { name: "X", coords: [10, 10] } }).start.name, "Алматы");
+});
+
+test("закрытые и режимные места ИИ и демо-маршрут не предлагают", () => {
+    const prompt = buildPrompt(sanitizePreferences({}));
+    assert.doesNotMatch(prompt, /Большое Алматинское озеро|Космодром Байконур|"Медеу"|Парк Первого Президента/);
+    const r = mockFromPreferences({ tags: [], days: 7, lang: "РУС" });
+    assert.ok(!r.items.some((it) => [103, 12, 101, 105].includes(it.locId)));
 });

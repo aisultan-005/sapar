@@ -6,7 +6,8 @@ import { haversineKm, isValidCoords, toLatLon } from "./geo.service.js";
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 const ALLOWED_ICONS = new Set(["nature", "food", "stay"]);
 const MAX_DAYS = 7;
-const ALMATY = [43.2389, 76.8897];
+/** Откуда едут, если приложение не сказало. */
+const DEFAULT_START = { name: "Алматы", coords: [43.2389, 76.9455] };
 
 /** Каталог мест (без дублей по названию) — им пользуются и Groq, и демо-генератор. */
 export const CATALOG = (() => {
@@ -47,7 +48,13 @@ export function sanitizePreferences(preferences = {}) {
     const budget = ["low", "medium", "high"].includes(preferences.budget) ? preferences.budget : "medium";
     const lang = LANG_NAMES[preferences.lang] ? preferences.lang : "РУС";
     const region = typeof preferences.region === "string" ? preferences.region.slice(0, 60) : "Казахстан";
+    const rawStart = preferences.start;
+    const start =
+        rawStart && typeof rawStart.name === "string" && rawStart.name.trim() && isValidCoords(rawStart.coords)
+            ? { name: rawStart.name.trim().slice(0, 40), coords: rawStart.coords }
+            : DEFAULT_START;
     return {
+        start,
         tags,
         days: resolveDays(preferences),
         budget,
@@ -62,6 +69,8 @@ export function sanitizePreferences(preferences = {}) {
 const normalizeName = (s) =>
     String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[«»"'().,:;!?—–-]/g, " ").replace(/\s+/g, " ").trim();
 
+const NAMES = CATALOG.map((place) => ({ place, names: [place.name, ...(place.aliases ?? [])].map(normalizeName) }));
+
 function findCatalogPlace({ locId, title }) {
     if (locId != null) {
         const byId = CATALOG.find((l) => l.id === Number(locId));
@@ -69,10 +78,9 @@ function findCatalogPlace({ locId, title }) {
     }
     const t = normalizeName(title);
     if (t.length < 4) return null;
-    return CATALOG.find((l) => {
-        const n = normalizeName(l.name);
-        return n === t || (n.length >= 4 && (t.includes(n) || n.includes(t)));
-    }) || null;
+    const exact = NAMES.find(({ names }) => names.includes(t));
+    if (exact) return exact.place;
+    return NAMES.find(({ names }) => names.some((n) => n.length >= 5 && t.includes(n)))?.place ?? null;
 }
 
 const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
@@ -168,20 +176,21 @@ const MOCK_TEXT = {
 
 /**
  * Строит правдоподобный маршрут из каталога: места по тегам, порядок — «ближайший сосед»
- * от Алматы, по 2 места в день, с завтраком, обедом и ночёвкой.
+ * от города старта, по 2 места в день, с завтраком, обедом и ночёвкой.
  */
 export function mockFromPreferences(preferences = {}) {
-    const { tags, days, lang } = sanitizePreferences(preferences);
+    const { tags, days, lang, start } = sanitizePreferences(preferences);
     const tx = MOCK_TEXT[lang];
     const wanted = new Set(tags.map((t) => t.replace(/ё/g, "е")));
     const matchesTags = (l) => wanted.size === 0 || l.tags.some((t) => wanted.has(t.replace(/ё/g, "е")));
 
-    const pool = CATALOG.filter((l) => l.id !== 1);
+    // Сам город старта, места на ремонте, закрытые для машин и режимные в маршрут не ставим
+    const pool = CATALOG.filter((l) => !l.shut && !l.carClosed && !l.permit && haversineKm(start.coords, l.coords) > 1);
     const need = days * 2;
 
     // Жадный обход «ближайший сосед»: сначала места по интересам, если их мало — добираем любыми
     const ordered = [];
-    let cur = ALMATY;
+    let cur = start.coords;
     const walk = (list) => {
         const left = [...list];
         while (ordered.length < need && left.length) {
@@ -196,7 +205,7 @@ export function mockFromPreferences(preferences = {}) {
     walk(pool.filter((l) => !matched.includes(l)));
 
     const items = [];
-    let lastCoords = ALMATY;
+    let lastCoords = start.coords;
     for (let d = 1; d <= days; d++) {
         const [a, b] = ordered.slice((d - 1) * 2, d * 2);
         if (!a) break;
@@ -231,12 +240,13 @@ function groqClient() {
 }
 
 export function buildPrompt(prefs) {
-    const catalog = CATALOG.map((l) => ({
+    const catalog = CATALOG.filter((l) => !l.shut && !l.carClosed && !l.permit).map((l) => ({
         locId: l.id,
         name: l.name,
         tags: l.tags,
         lat: l.coords[0],
         lon: l.coords[1],
+        stayMin: l.stayMin,
     }));
     const perDay = prefs.days === 1 ? "4–7 пунктов" : `${prefs.days} дней, по 4–6 пунктов в день`;
 
@@ -248,6 +258,8 @@ export function buildPrompt(prefs) {
 Требования:
 - ${perDay}; поле day — номер дня от 1 до ${prefs.days}, пункты идут по порядку;
 - время внутри дня возрастает, учитывай реальное время в дороге между точками;
+- выезд из города ${prefs.start.name} (${prefs.start.coords.join(", ")}), в последний день нужно успеть вернуться туда же;
+- за день не больше 8 часов за рулём, средняя скорость 60–80 км/ч, по горам меньше;
 - соседние точки должны быть географически близко, без бессмысленных переездов через всю страну;
 - icon только: nature, food, stay; в многодневном маршруте каждый день, кроме последнего, заканчивается пунктом stay;
 - если точка есть в каталоге ниже — укажи её locId и координаты из каталога; иначе locId не указывай, а lat/lon дай приблизительно;

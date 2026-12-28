@@ -88,6 +88,7 @@ export default {
     savingOffline: "Saving…",
     offlineDone: "Done. The route, times and tips open without internet. The map shows only areas you've already viewed.",
     offlineDev: "The route is saved on this device. Full offline mode works in the published version.",
+    offlineBrowser: "This browser can't save the site. Open Sapar in Chrome or Safari.",
     offlineFail: "Couldn't save. Check your connection and try again.",
     offlineNow: "You're offline. The route is here; the map may not load.",
     share: "Share",

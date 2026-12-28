@@ -4,7 +4,7 @@ import { itineraryApi } from "../../api/itinerary.api.js";
 import { hasServer } from "../../api/client.js";
 import { cityById } from "../../data/cities.js";
 import { emptyRoute } from "../../lib/migrate.js";
-import { fromServer, INTERESTS, planLocally } from "../../lib/planner.js";
+import { INTERESTS, planFromServer, planLocally } from "../../lib/planner.js";
 import { compactDays } from "../../lib/schedule.js";
 import { newId } from "../../state/route.js";
 import { useApp } from "../../state/AppState.jsx";
@@ -71,8 +71,8 @@ export default function PlannerSheet({ initialDays = 2, onClose, onPlan, onCity 
                 { tags: interests, days, duration: `${days}д`, region: "Казахстан", lang, start: { name: c.name.ru, coords: c.coords } },
                 { signal: ctrl.signal }
             );
-            // source: "demo" — на сервере нет ключа ИИ, свой подбор точнее: он знает дороги
-            if (res?.data?.source !== "demo") result = fromServer(res?.data, newId);
+            // Заготовку и маршрут, который не проехать, не берём: свой подбор точнее, он знает дороги
+            result = planFromServer(res?.data, { start: city, days }, newId);
         } catch {
             /* сервер спит, недоступен или человек не стал ждать — подберём сами */
         } finally {
@@ -81,7 +81,7 @@ export default function PlannerSheet({ initialDays = 2, onClose, onPlan, onCity 
             setSlow(false);
         }
         if (request.current !== ctrl) return;
-        if (result?.items.length) {
+        if (result) {
             finish(result.items, { title: result.title, dayStarts: result.dayStarts, source: "ai" }, t("aiDone"));
         } else {
             local();

@@ -1,6 +1,6 @@
 import { places } from "../data/places.js";
 import { findLocation, isValidCoords } from "./geo.js";
-import { cityPoint, DAY_START, itemPoint, LIMITS } from "./schedule.js";
+import { buildSchedule, cityPoint, DAY_START, itemPoint, LIMITS } from "./schedule.js";
 import { stayNear } from "./optimize.js";
 import { roadLeg } from "./roads.js";
 import { cleanItem } from "./share.js";
@@ -20,6 +20,8 @@ const MAX_LEG_MIN = 6 * 60; // дальше за один перегон не в
 const MAX_PER_DAY = 4;
 
 const placePoint = (p) => ({ key: `p:${p.id}`, coords: p.coords });
+/** Туда можно просто приехать: не на ремонте, дорога открыта, пропуск не нужен. */
+const isOpen = (p) => !p.shut && !p.carClosed && !p.permit;
 const drive = (a, b) => roadLeg(a, b)?.min ?? Infinity;
 
 /** Один вариант плана: первым едем в first, дальше каждый раз к ближайшему подходящему месту. */
@@ -115,7 +117,7 @@ function findPlan({ start, days, interests }) {
     const cats = new Set(INTERESTS.filter((i) => interests.includes(i.value)).map((i) => i.cat));
     const match = (p) => p.cats.filter((c) => cats.has(c)).length;
     const home = cityPoint(start);
-    const suits = places.filter((p) => p.sameCity !== start && !p.shut && !p.carClosed && !p.permit && (cats.size === 0 || match(p) > 0));
+    const suits = places.filter((p) => p.sameCity !== start && isOpen(p) && (cats.size === 0 || match(p) > 0));
     // Из дома на несколько дней едут за город: места внутри своего города оставляем для однодневных поездок.
     const outside = days > 1 ? suits.filter((p) => p.city !== start) : suits;
 
@@ -145,6 +147,7 @@ export function fromServer(data, makeId) {
             if (!dayStarts[day] && timeToMinutes(r?.time) != null) dayStarts[day] = r.time;
             const icon = r?.icon;
             const place = icon === "food" || icon === "stay" ? null : findLocation({ locId: r?.locId, title: r?.title });
+            if (place && !isOpen(place)) return null; // ИИ назвал закрытое место — туда не ведём
             const kind = icon === "stay" ? "stay" : icon === "food" || FOOD_RE.test(r?.title ?? "") ? "food" : place ? "place" : "custom";
             const hours = parseDurationHours(r?.duration);
             return cleanItem(
@@ -162,4 +165,18 @@ export function fromServer(data, makeId) {
         })
         .filter(Boolean);
     return { items, dayStarts, title: typeof data?.title === "string" ? data.title.trim().slice(0, 80) : null };
+}
+
+/**
+ * Ответ сервера берём, только если его составил ИИ и по нему можно проехать: дней не больше, чем просили,
+ * за рулём в день не дольше нормы плюс час, до ночлега или домой — до полуночи. Иначе null, и подбираем сами.
+ * Без source отвечает старый сервер: без ключа ИИ он шлёт одну и ту же заготовку в любой город.
+ */
+export function planFromServer(data, { start, days }, makeId) {
+    if (!data?.source || data.source === "demo") return null;
+    const plan = fromServer(data, makeId);
+    if (!plan.items.some((it) => it.kind === "place" || it.kind === "custom")) return null;
+    const schedule = buildSchedule({ start, items: plan.items, dayStarts: plan.dayStarts });
+    const fits = schedule.days.length <= days && schedule.days.every((d) => d.driveMin <= LIMITS.driveMin + 60 && d.endMin <= 24 * 60);
+    return fits ? plan : null;
 }

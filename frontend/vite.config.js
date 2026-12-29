@@ -15,7 +15,7 @@ const offlineFiles = () => ({
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, ".", "");
-    const backendPort = env.SAPAR_BACKEND_PORT || "5000";
+    const backendPort = env.SAPAR_BACKEND_PORT || "8787";
 
     return {
         plugins: [react(), offlineFiles()],

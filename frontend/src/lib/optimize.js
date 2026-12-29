@@ -127,6 +127,12 @@ export function stayNear(item) {
     return { kind: "stay", stay: 0, ...(item?.coords ? { coords: item.coords } : {}) };
 }
 
+/** Набор мест → остановки: удобный порядок, дни и ночёвки. */
+export function arrangePlaces(list, start, makeId) {
+    const items = list.map((p) => ({ id: makeId(), day: 1, kind: "place", placeId: p.id, stay: p.stay }));
+    return splitIntoDays({ start, items: optimizeOrder({ start, items }).items }, makeId);
+}
+
 /**
  * Раскладывает места по дням: день кончается до 20:30, между днями — ночёвки.
  * Порядок мест не меняется, старые ночёвки убираются и расставляются заново.

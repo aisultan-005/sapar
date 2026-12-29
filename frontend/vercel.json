@@ -1,8 +1,8 @@
 {
   "redirects": [
     {
-      "source": "/:path*",
-      "destination": "https://sapar.sapar-worker.workers.dev/:path*",
+      "source": "/(.*)",
+      "destination": "https://sapar.sapar-worker.workers.dev/$1",
       "permanent": false
     }
   ]

@@ -4,7 +4,7 @@ import { placeById } from "../data/places.js";
 import { useTitle } from "../hooks/usePage.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { emptyRoute } from "../lib/migrate.js";
-import { optimizeOrder, splitIntoDays } from "../lib/optimize.js";
+import { arrangePlaces } from "../lib/optimize.js";
 import { byRoad } from "../lib/place.js";
 import { newId } from "../state/route.js";
 import { useApp } from "../state/AppState.jsx";
@@ -21,14 +21,8 @@ export default function SavedScreen() {
 
     /** Избранное сразу в удобном порядке и по дням, а не просто списком. */
     const plan = () => {
-        const route = {
-            ...emptyRoute(city),
-            budget: trip.route.budget,
-            source: "saved",
-            items: list.filter(({ place }) => place.sameCity !== city).map(({ place }) => ({ id: newId(), day: 1, kind: "place", placeId: place.id, stay: place.stay })),
-        };
-        const ordered = { ...route, items: optimizeOrder(route).items };
-        takeRoute({ ...ordered, items: splitIntoDays(ordered, newId) });
+        const places = list.map(({ place }) => place).filter((p) => p.sameCity !== city);
+        takeRoute({ ...emptyRoute(city), budget: trip.route.budget, source: "saved", items: arrangePlaces(places, city, newId) });
     };
 
     return (

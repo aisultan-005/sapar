@@ -1,10 +1,8 @@
-import { places } from "../data/places.js";
-import { findLocation, isValidCoords } from "./geo.js";
+import { isOpen, placeById, places } from "../data/places.js";
 import { buildSchedule, cityPoint, DAY_START, itemPoint, LIMITS } from "./schedule.js";
-import { stayNear } from "./optimize.js";
+import { arrangePlaces, stayNear } from "./optimize.js";
 import { roadLeg } from "./roads.js";
-import { cleanItem } from "./share.js";
-import { parseDurationHours, timeToMinutes } from "./time.js";
+import { timeToMinutes } from "./time.js";
 
 /** Интересы: value уходит на сервер (он понимает русские теги), cat — категория каталога. */
 export const INTERESTS = [
@@ -20,8 +18,6 @@ const MAX_LEG_MIN = 6 * 60; // дальше за один перегон не в
 const MAX_PER_DAY = 4;
 
 const placePoint = (p) => ({ key: `p:${p.id}`, coords: p.coords });
-/** Туда можно просто приехать: не на ремонте, дорога открыта, пропуск не нужен. */
-const isOpen = (p) => !p.shut && !p.carClosed && !p.permit;
 const drive = (a, b) => roadLeg(a, b)?.min ?? Infinity;
 
 /** Один вариант плана: первым едем в first, дальше каждый раз к ближайшему подходящему месту. */
@@ -132,51 +128,18 @@ function findPlan({ start, days, interests }) {
     return best;
 }
 
-const FOOD_RE = /завтрак|обед|ужин|кафе|ресторан|таңғы|түскі|кешкі|тамақ|breakfast|lunch|dinner|café|cafe/i;
-
 /**
- * Ответ сервера → пункты маршрута. Время от AI не берём, кроме начала дня:
- * дорогу и прибытие пересчитает расписание по реальным расстояниям.
- */
-export function fromServer(data, makeId) {
-    const rows = Array.isArray(data?.items) ? data.items : [];
-    const dayStarts = {};
-    const items = rows
-        .map((r) => {
-            const day = Number.isInteger(r?.day) && r.day > 0 ? r.day : 1;
-            if (!dayStarts[day] && timeToMinutes(r?.time) != null) dayStarts[day] = r.time;
-            const icon = r?.icon;
-            const place = icon === "food" || icon === "stay" ? null : findLocation({ locId: r?.locId, title: r?.title });
-            if (place && !isOpen(place)) return null; // ИИ назвал закрытое место — туда не ведём
-            const kind = icon === "stay" ? "stay" : icon === "food" || FOOD_RE.test(r?.title ?? "") ? "food" : place ? "place" : "custom";
-            const hours = parseDurationHours(r?.duration);
-            return cleanItem(
-                {
-                    day,
-                    kind,
-                    placeId: kind === "place" ? place.id : undefined,
-                    title: r?.title,
-                    note: r?.subtitle,
-                    coords: isValidCoords(r?.coords) ? r.coords : undefined,
-                    stay: Math.round((hours || (kind === "food" ? 1 : (place?.stay ?? 60) / 60)) * 60),
-                },
-                makeId()
-            );
-        })
-        .filter(Boolean);
-    return { items, dayStarts, title: typeof data?.title === "string" ? data.title.trim().slice(0, 80) : null };
-}
-
-/**
- * Ответ сервера берём, только если его составил ИИ и по нему можно проехать: дней не больше, чем просили,
- * за рулём в день не дольше нормы плюс час, до ночлега или домой — до полуночи. Иначе null, и подбираем сами.
- * Без source отвечает старый сервер: без ключа ИИ он шлёт одну и ту же заготовку в любой город.
+ * Места, которые выбрал ИИ → маршрут. Порядок, дни и ночёвки считаем сами. Не помещается в поездку —
+ * убираем с конца: самые подходящие места ИИ ставит первыми. Ничего не вышло — null, и подбираем сами.
  */
 export function planFromServer(data, { start, days }, makeId) {
-    if (!data?.source || data.source === "demo") return null;
-    const plan = fromServer(data, makeId);
-    if (!plan.items.some((it) => it.kind === "place" || it.kind === "custom")) return null;
-    const schedule = buildSchedule({ start, items: plan.items, dayStarts: plan.dayStarts });
-    const fits = schedule.days.length <= days && schedule.days.every((d) => d.driveMin <= LIMITS.driveMin + 60 && d.endMin <= 24 * 60);
-    return fits ? plan : null;
+    if (data?.source !== "ai" || !Array.isArray(data.places)) return null;
+    const picks = [...new Set(data.places)].map(placeById).filter((p) => p && isOpen(p) && p.sameCity !== start);
+    for (; picks.length; picks.pop()) {
+        const items = arrangePlaces(picks, start, makeId);
+        const schedule = buildSchedule({ start, items });
+        const fits = schedule.days.length <= days && schedule.days.every((d) => d.driveMin <= LIMITS.driveMin && d.endMin <= LIMITS.lateMin);
+        if (fits) return { items, days: schedule.days.length };
+    }
+    return null;
 }

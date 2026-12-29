@@ -198,7 +198,7 @@ export default {
     aiGenerate: "Plan my route",
     aiGenerating: "Planning your route…",
     aiHint: "AI suggests the places; we check roads and times on the map. If the server is silent, we pick from the catalogue ourselves.",
-    aiSlow: "The server is waking up, this can take up to 30 seconds",
+    aiSlow: "The AI is taking longer than usual",
     aiSkip: "Don't wait, pick from the catalogue",
     aiDone: "AI suggested the places, we worked out roads and times",
     aiLocal: "Picked from the catalogue, without AI",

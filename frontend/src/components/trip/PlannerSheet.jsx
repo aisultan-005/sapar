@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Loader2, Sparkles } from "lucide-react";
 import { itineraryApi } from "../../api/itinerary.api.js";
-import { hasServer } from "../../api/client.js";
 import { cityById } from "../../data/cities.js";
 import { emptyRoute } from "../../lib/migrate.js";
 import { INTERESTS, planFromServer, planLocally } from "../../lib/planner.js";
@@ -39,8 +38,8 @@ export default function PlannerSheet({ initialDays = 2, onClose, onPlan, onCity 
     const finish = (items, extra, message) =>
         onPlan({ ...emptyRoute(city), budget: trip.route.budget, items: compactDays(items), ...extra }, message);
 
-    const local = () => {
-        const plan = planLocally({ start: city, days, interests }, newId);
+    const own = () => planLocally({ start: city, days, interests }, newId);
+    const local = (plan = own()) => {
         if (!plan.items.length) {
             setBusy(false);
             setError(plan.needDays ? t("aiNeedDays", { days: tn("days", days), need: tn("days", plan.needDays) }) : t("aiNothing"));
@@ -55,7 +54,7 @@ export default function PlannerSheet({ initialDays = 2, onClose, onPlan, onCity 
             return;
         }
         setError("");
-        if (!hasServer || !navigator.onLine) {
+        if (!navigator.onLine) {
             local();
             return;
         }
@@ -63,29 +62,23 @@ export default function PlannerSheet({ initialDays = 2, onClose, onPlan, onCity 
         const ctrl = new AbortController();
         request.current = ctrl;
         const slowTimer = setTimeout(() => setSlow(true), 3500);
-        const stop = setTimeout(() => ctrl.abort(), 40_000);
-        const c = cityById(city);
-        let result = null;
+        const stop = setTimeout(() => ctrl.abort(), 12_000);
+        let data = null;
         try {
-            const res = await itineraryApi.generate(
-                { tags: interests, days, duration: `${days}д`, region: "Казахстан", lang, start: { name: c.name.ru, coords: c.coords } },
-                { signal: ctrl.signal }
-            );
-            // Заготовку и маршрут, который не проехать, не берём: свой подбор точнее, он знает дороги
-            result = planFromServer(res?.data, { start: city, days }, newId);
+            data = (await itineraryApi.generate({ tags: interests, days, start: city }, { signal: ctrl.signal })).data;
         } catch {
-            /* сервер спит, недоступен или человек не стал ждать — подберём сами */
+            /* сервер недоступен или человек не стал ждать — подберём сами */
         } finally {
             clearTimeout(slowTimer);
             clearTimeout(stop);
             setSlow(false);
         }
         if (request.current !== ctrl) return;
-        if (result) {
-            finish(result.items, { title: result.title, dayStarts: result.dayStarts, source: "ai" }, t("aiDone"));
-        } else {
-            local();
-        }
+        const ai = planFromServer(data, { start: city, days }, newId);
+        const mine = own();
+        // Маршрут от ИИ не должен быть беднее своего: просили три дня, а он предложил один
+        if (ai && ai.days >= mine.days) finish(ai.items, { source: "ai" }, t("aiDone"));
+        else local(mine);
     };
 
     return (

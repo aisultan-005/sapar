@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeRoute, encodeRoute, MAX_ITEMS } from "../src/lib/share.js";
-import { fromServer, planFromServer, planLocally } from "../src/lib/planner.js";
+import { planFromServer, planLocally } from "../src/lib/planner.js";
 import { buildSchedule } from "../src/lib/schedule.js";
 import { emptyRoute } from "../src/lib/migrate.js";
 import { dgisLeg, googleRoute, MAX_ROUTE_POINTS, yandexRoute } from "../src/lib/links.js";
@@ -80,46 +80,28 @@ test("подбор без сервера: реальные места, без о
     assert.deepEqual(planLocally({ start: "aktobe", days: 1, interests: ["Озёра"] }, id), { items: [], days: 0, needDays: null });
 });
 
-test("ответ AI превращается в маршрут, время считается заново", () => {
-    const r = fromServer({
-        title: "Каньоны",
-        items: [
-            { day: 1, time: "08:00", title: "Завтрак", icon: "food", duration: "1ч" },
-            { day: 1, time: "09:30", title: "Чарынский каньон", icon: "nature", duration: "3ч", locId: 5 },
-            { day: 1, time: "13:00", title: "Смотровая", icon: "nature", duration: "40мин", coords: [43.36, 79.11] },
-            { day: 1, time: "20:00", title: "Гостевой дом", icon: "stay", duration: "—", coords: [43.07, 78.41] },
-            { day: 2, time: "09:00", title: "Кольсайские озёра", icon: "nature", duration: "4 часа" },
-            null,
-        ],
-    }, id);
-    assert.deepEqual(r.items.map((x) => x.kind), ["food", "place", "custom", "stay", "place"]);
-    assert.equal(r.items[1].stay, 180);
-    assert.equal(r.items[4].stay, 240);
-    assert.equal(r.dayStarts[1], "08:00");
-    const s = buildSchedule({ ...emptyRoute("almaty"), ...r }, { month: 7 });
-    assert.ok(s.days[0].rows[1].arrive > 11 * 60 + 30, "до Чарына около трёх часов, что бы ни писал AI");
-    assert.deepEqual(fromServer(null, id).items, []);
-});
+test("места от ИИ: порядок, дни и ночёвки считаем сами, лишнее убираем с конца", () => {
+    const pick = (places, start, days, source = "ai") => planFromServer({ places, source }, { start, days }, id);
+    const ids = (plan) => plan.items.filter((x) => x.placeId).map((x) => x.placeId);
 
-test("ответ сервера берём, только если по нему можно проехать", () => {
-    const row = (title, icon) => ({ time: "09:00", title, icon, duration: icon === "stay" ? "—" : "2ч" });
-    // Так живой сервер отвечал 28.12.2026 на запрос из Астаны: без day, locId и source
-    const canned = {
-        title: "AI-маршрут: Казахстан",
-        isAI: true,
-        items: [row("Чарынский каньон", "nature"), row("Обед у реки Чарын", "food"), row("Кольсайские озёра", "nature"), row("Юрточный лагерь", "stay")],
-    };
-    const ai = { ...canned, source: "groq" };
-    const almaty = { start: "almaty", days: 2 };
-    assert.equal(planFromServer(ai, almaty, id).items.length, 4);
-    assert.equal(planFromServer(canned, almaty, id), null, "заготовка старого сервера");
-    assert.equal(planFromServer({ ...ai, source: "demo" }, almaty, id), null, "заготовка нового сервера");
-    assert.equal(planFromServer(ai, { start: "almaty", days: 1 }, id), null, "просили один день, а тут с ночёвкой");
-    assert.equal(planFromServer(ai, { start: "astana", days: 2 }, id), null, "16 часов за рулём в день");
-    for (const bad of [null, {}, { source: "groq" }, { source: "groq", items: [row("Обед", "food")] }]) assert.equal(planFromServer(bad, almaty, id), null);
+    // Кольсай, Каинды и Чарын вперемешку → удобный порядок и ночёвка в Саты
+    const trip = pick([6, 5, 7], "almaty", 2);
+    assert.deepEqual([...ids(trip)].sort(), [5, 6, 7]);
+    assert.equal(trip.days, 2);
+    assert.equal(trip.items.find((x) => x.kind === "stay").baseKey, "b:saty");
+    const s = buildSchedule({ ...emptyRoute("almaty"), items: trip.items }, { month: 7 });
+    assert.ok(s.days.every((d) => d.driveMin <= 8 * 60));
 
-    const mixed = { source: "groq", items: [row("Зелёный базар", "nature"), row("Медеу", "nature"), row("Большое Алматинское озеро", "nature")] };
-    assert.deepEqual(planFromServer(mixed, { start: "almaty", days: 1 }, id).items.map((x) => x.placeId), [106], "закрытые места выпали");
+    // За день всё не успеть: остаётся то, что ИИ поставил первым
+    assert.deepEqual(ids(pick([5, 6, 7], "almaty", 1)), [5]);
+    // Повторы, свой город, закрытые места и чужие номера отбрасываем
+    assert.deepEqual(ids(pick([1, 101, 103, 106, 106, 999, null, "x"], "almaty", 1)), [106]);
+
+    // Слишком далеко, пусто, старый сервер или мусор — null, и приложение подбирает само
+    assert.equal(pick([5], "astana", 2), null);
+    for (const bad of [null, {}, { source: "ai" }, { source: "ai", places: [] }, { source: "ai", places: "5" }, { source: "demo", places: [5] }, { source: "groq", items: [{ title: "Чарынский каньон" }] }]) {
+        assert.equal(planFromServer(bad, { start: "almaty", days: 2 }, id), null, JSON.stringify(bad));
+    }
 });
 
 test("ссылки на карты", () => {

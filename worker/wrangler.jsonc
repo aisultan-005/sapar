@@ -10,5 +10,11 @@
     // Не больше 10 подборов в минуту с одного адреса
     "ratelimits": [{ "name": "AI_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
     // Журнал ошибок в панели Cloudflare
-    "observability": { "enabled": true }
+    "observability": { "enabled": true },
+    // Тестовые ссылки веток. Привязки основного сайта туда не переходят, поэтому повторены здесь,
+    // а без этого блока сборка ветки падает. Счётчик запросов свой, чтобы не мешать сайту
+    "previews": {
+        "ai": { "binding": "AI" },
+        "ratelimits": [{ "name": "AI_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }]
+    }
 }

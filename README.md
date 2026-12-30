@@ -61,9 +61,12 @@ npx --prefix worker wrangler login   # один раз, откроется бр�
 npm run deploy                       # собрать и выложить
 ```
 
-**Чтобы каждый push в `main` выкладывался сам:** в панели Cloudflare откройте Workers & Pages → sapar → Settings → Builds →
-Connect и выберите репозиторий. Root directory: `worker`. Build command:
+**Выкладка идёт сама:** репозиторий подключён к Cloudflare, каждый push в `main` обновляет сайт. Настройки в панели:
+Workers & Pages → sapar → Settings → Builds. Root directory: `worker`. Build command:
 `npm ci --prefix ../frontend && npm run build --prefix ../frontend`. Deploy command: `npx wrangler deploy`.
+
+Остальные ветки сайт не меняют: Cloudflare собирает их отдельно и пишет тестовую ссылку в pull request. Их настройки —
+блок `previews` в `worker/wrangler.jsonc`. Новую привязку (`ai`, `kv_namespaces`…) добавляйте и туда.
 
 Бесплатно: 100 000 обращений к серверу в день, файлы сайта в этот счёт не идут, и 10 000 «нейронов» ИИ в день,
 это около 900 подборов. Когда запас ИИ кончается, маршрут подбирается по каталогу. Ошибки сервера видны в панели: sapar → Logs.

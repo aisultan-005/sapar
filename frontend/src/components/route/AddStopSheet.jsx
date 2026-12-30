@@ -41,7 +41,7 @@ export default function AddStopSheet({ day, onClose }) {
     const hasStay = trip.route.items.some((it) => it.day === day && it.kind === "stay");
 
     return (
-        <Sheet open onClose={onClose} title={t("addStop")} hint={t("dayN", { n: day })}>
+        <Sheet open onClose={onClose} guard={Boolean(custom?.trim())} title={t("addStop")} hint={t("dayN", { n: day })}>
             <div className="grid grid-cols-3 gap-2">
                 <button type="button" className="btn btn-plain flex-col gap-1 rounded-[18px] px-2 py-3 text-sm" onClick={() => add({ kind: "food", stay: 60 })}>
                     <Utensils size={20} aria-hidden="true" />{t("addFood")}

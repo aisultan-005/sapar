@@ -1,5 +1,6 @@
 import { photoOf } from "../data/photos.js";
 import { placeById } from "../data/places.js";
+import { shotPhoto, shotsOf } from "../data/shots.js";
 
 /**
  * Service worker есть только в собранном приложении: в разработке он мешал бы видеть правки.
@@ -16,7 +17,11 @@ export function registerWorker() {
     });
 }
 
-const routePhotos = (route) => route.items.map((it) => photoOf(placeById(it.placeId)?.slug)?.small).filter(Boolean);
+/** Фото остановок и примеры кадров к ним: в степи подсказка «как снять» нужна как раз без связи. */
+const routePhotos = (route) => {
+    const slugs = route.items.map((it) => placeById(it.placeId)?.slug).filter(Boolean);
+    return [...new Set(slugs.flatMap((slug) => [photoOf(slug)?.small, ...shotsOf(slug).map((s) => shotPhoto(s, slug).large)]).filter(Boolean))];
+};
 
 /** Этот маршрут уже лежит на устройстве? Спрашиваем сам кеш, а не запоминаем отдельно. */
 export async function isSavedOffline(route) {

@@ -4,6 +4,7 @@ import { showClerk } from "../constants/clerk.js";
 import { cityById } from "../data/cities.js";
 import { FEES_SOURCE, FEES_YEAR } from "../data/fees.js";
 import { allPhotos } from "../data/photos.js";
+import { allShotPhotos } from "../data/shots.js";
 import { placeBySlug } from "../data/places.js";
 import { roadsDate } from "../data/roads.js";
 import { useTitle } from "../hooks/usePage.js";
@@ -12,6 +13,7 @@ import { useApp } from "../state/AppState.jsx";
 import { useSheets } from "../components/layout/AppShell.jsx";
 import Sheet from "../components/ui/Sheet.jsx";
 import { Segmented } from "../components/ui/controls.jsx";
+import Bars from "../components/guide/Bars.jsx";
 
 const ClerkAccount = lazy(() => import("../components/auth/ClerkAccount.jsx"));
 
@@ -20,8 +22,8 @@ function Credits({ onClose }) {
     return (
         <Sheet open onClose={onClose} title={t("photoCredits")} hint={t("dataPhotos")}>
             <ul className="divide-y divide-line">
-                {allPhotos().map((p) => (
-                    <li key={p.slug} className="py-2.5 text-[15px]">
+                {[...allPhotos(), ...allShotPhotos()].map((p) => (
+                    <li key={p.id ?? p.slug} className="py-2.5 text-[15px]">
                         <a href={p.page} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2 hover:text-accent">{L(placeBySlug(p.slug).name)}</a>
                         <span className="block text-sm text-muted">
                             {p.author}, {p.licenseUrl ? <a href={p.licenseUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{p.license}</a> : p.license}
@@ -43,7 +45,7 @@ const Block = ({ title, children }) => (
 export default function ProfileScreen() {
     const { t, L, lang, setLang, code } = useLang();
     const { settings, updateSettings, city } = useApp();
-    const { openCity } = useSheets();
+    const { openCity, openGuide } = useSheets();
     const [credits, setCredits] = useState(false);
     useTitle(t("navProfile"));
     const date = new Date(`${roadsDate}T00:00:00Z`).toLocaleDateString(code === "en" ? "en-GB" : "ru-RU", { timeZone: "UTC" });
@@ -82,12 +84,22 @@ export default function ProfileScreen() {
                     </Block>
                 </div>
                 <div className="space-y-4 lg:space-y-5">
+                    <section className="card flex items-center gap-4 p-5">
+                        <Bars size={88} className="-my-1 shrink-0" />
+                        <div>
+                            <h2 className="text-lg font-bold">{t("guideCard")}</h2>
+                            <p className="mt-0.5 text-[15px] text-muted">{t("guideCardText")}</p>
+                            <button type="button" onClick={openGuide} className="btn btn-soft mt-3">{t("guideAgain")}</button>
+                        </div>
+                    </section>
                     <Block title={t("aboutData")}>
                         <ul className="space-y-2.5 text-[15px] text-ink-2">
                             <li>{t("dataRoads", { date })}</li>
                             <li>{t("dataPlaces")}</li>
                             <li><a href={FEES_SOURCE} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-accent">{t("dataFees", { year: FEES_YEAR })}</a></li>
                             <li>{t("dataPhotos")}</li>
+                            <li>{t("dataLight")}</li>
+                            <li><a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-accent">{t("weatherSource")}</a></li>
                         </ul>
                         <button type="button" onClick={() => setCredits(true)} className="btn btn-plain mt-4">{t("photoCredits")}</button>
                     </Block>

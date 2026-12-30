@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { showClerk } from "../../constants/clerk.js";
@@ -10,6 +10,7 @@ import HomeScreen from "../../screens/HomeScreen.jsx";
 import CitySheet from "../trip/CitySheet.jsx";
 import PlannerSheet from "../trip/PlannerSheet.jsx";
 import TemplateSheet from "../trip/TemplateSheet.jsx";
+import Guide from "../guide/Guide.jsx";
 import LoadBoundary from "./LoadBoundary.jsx";
 import { BottomNav, TopBar } from "./Nav.jsx";
 
@@ -39,10 +40,11 @@ function OfflineBar() {
 
 export default function AppShell() {
     const { t } = useLang();
-    const { trip, city, updateSettings, notify } = useApp();
+    const { trip, city, settings, updateSettings, notify } = useApp();
     const [planner, setPlanner] = useState(null);
     const [template, setTemplate] = useState(null);
     const [cityOpen, setCityOpen] = useState(false);
+    const [guide, setGuide] = useState(null);
     const navigate = useNavigate();
     const location = useLocation();
     useScrollMemory();
@@ -66,9 +68,33 @@ export default function AppShell() {
             openPlanner: (days) => setPlanner({ days }),
             openTemplate: setTemplate,
             takeRoute,
+            openGuide: () => {
+                updateSettings({ guideSeen: false, routeGuideSeen: false });
+                navigate("/");
+            },
         }),
-        [takeRoute]
+        [takeRoute, updateSettings, navigate]
     );
+
+    // Барсик выходит сам: на главной в первый раз и на первом собранном маршруте
+    const place = location.pathname === "/" ? "home" : location.pathname === "/route" && trip.route.items.length ? "route" : null;
+    const tour = (place === "home" && !settings.guideSeen) || (place === "route" && !settings.routeGuideSeen) ? place : null;
+    const busy = Boolean(planner || template || cityOpen);
+    useEffect(() => {
+        if (!tour || busy || guide) return undefined;
+        const timer = setTimeout(() => !document.querySelector("dialog[open]") && setGuide(tour), 700);
+        return () => clearTimeout(timer);
+    }, [tour, busy, guide]);
+    // Ушли с экрана кнопкой «Назад» — рассказывать не о чем
+    useEffect(() => {
+        if (guide && guide !== place) setGuide(null);
+    }, [guide, place]);
+
+    /** Прошёл до конца — вторая часть ещё покажется на маршруте. Закрыл — больше не беспокоим. */
+    const closeGuide = ({ done }) => {
+        updateSettings(done && guide === "home" ? { guideSeen: true } : { guideSeen: true, routeGuideSeen: true });
+        setGuide(null);
+    };
 
     const pickCity = (id) => {
         updateSettings({ city: id });
@@ -111,6 +137,18 @@ export default function AppShell() {
                 <PlannerSheet initialDays={planner.days} onClose={() => setPlanner(null)} onPlan={takeRoute} onCity={() => setCityOpen(true)} />
             )}
             <CitySheet key={cityOpen ? "open" : "closed"} open={cityOpen} value={city} onPick={pickCity} onClose={() => setCityOpen(false)} />
+            {guide && (
+                <Guide
+                    key={guide}
+                    tour={guide}
+                    onClose={closeGuide}
+                    onStep={(target) => target === "stop" && updateSettings({ dragHintSeen: true })}
+                    onPlan={() => {
+                        closeGuide({ done: true });
+                        setPlanner({ days: 2 });
+                    }}
+                />
+            )}
         </SheetsContext.Provider>
     );
 }

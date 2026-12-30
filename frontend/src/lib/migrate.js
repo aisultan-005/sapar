@@ -12,6 +12,7 @@ export const emptyRoute = (start = DEFAULT_CITY) => ({
     start: isCityId(start) ? start : DEFAULT_CITY,
     returnHome: true,
     date: null,
+    month: null, // когда едут, если точной даты ещё нет
     dayStarts: {},
     items: [],
     budget: cleanBudget(),
@@ -64,6 +65,7 @@ export function readRoute(raw, makeId) {
         title: typeof data.title === "string" ? data.title.slice(0, 80) : null,
         returnHome: data.returnHome !== false,
         date: isISODate(data.date) ? data.date : null,
+        month: Number.isInteger(data.month) && data.month >= 1 && data.month <= 12 ? data.month : null,
         dayStarts: cleanDayStarts(data.dayStarts),
         items: compactDays(data.items.map((it) => cleanItem(it, it?.id ?? makeId())).filter(Boolean)),
         budget: cleanBudget(data.budget),

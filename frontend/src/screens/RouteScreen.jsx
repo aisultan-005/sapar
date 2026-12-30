@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, DownloadCloud, Eraser, Loader2, Map as MapIcon, Navigation, Route as RouteIcon, Share2, Sparkles, SplitSquareVertical, Waypoints } from "lucide-react";
+import { Check, ChevronDown, DownloadCloud, Eraser, Loader2, Map as MapIcon, Navigation, Share2, Sparkles, SplitSquareVertical, Waypoints } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cityById } from "../data/cities.js";
 import { useDesktop } from "../hooks/useMedia.js";
@@ -16,13 +16,16 @@ import { useApp } from "../state/AppState.jsx";
 import { useSheets } from "../components/layout/AppShell.jsx";
 import MapView, { RouteLines, RouteStops } from "../components/map/MapView.jsx";
 import AddStopSheet from "../components/route/AddStopSheet.jsx";
+import BeforeTrip from "../components/route/BeforeTrip.jsx";
 import BudgetCard from "../components/route/BudgetCard.jsx";
+import PhotoPlan from "../components/route/PhotoPlan.jsx";
 import MapsSheet from "../components/route/MapsSheet.jsx";
 import ShareSheet from "../components/route/ShareSheet.jsx";
 import Timeline from "../components/route/Timeline.jsx";
 import CitySheet from "../components/trip/CitySheet.jsx";
 import { TripFacts } from "../components/trip/TripPreview.jsx";
 import { Empty, Switch } from "../components/ui/controls.jsx";
+import Bars from "../components/guide/Bars.jsx";
 
 function EmptyRoute() {
     const { t } = useLang();
@@ -30,7 +33,7 @@ function EmptyRoute() {
     return (
         <div className="page page-end pt-6 lg:pt-12">
             <h1 className="sr-only">{t("navRoute")}</h1>
-            <Empty icon={<RouteIcon size={34} aria-hidden="true" />} title={t("routeEmpty")} hint={t("routeEmptyHint")}>
+            <Empty art={<Bars size={132} mood="hi" />} title={t("routeEmpty")} hint={t("routeEmptyHint")}>
                 <button type="button" className="btn btn-primary" onClick={() => openPlanner(2)}><Sparkles size={18} aria-hidden="true" />{t("aiGenerate")}</button>
                 <Link to="/" className="btn btn-plain">{t("readyRoutes")}</Link>
             </Empty>
@@ -75,7 +78,7 @@ function OfflineButton() {
 
     const Icon = state === "busy" ? Loader2 : state === "done" ? Check : DownloadCloud;
     return (
-        <button type="button" onClick={save} disabled={state === "busy"} className={`${ACTION} ${state === "done" ? "bg-good-soft text-good-ink" : "btn-soft"}`}>
+        <button type="button" data-guide="offline" onClick={save} disabled={state === "busy"} className={`${ACTION} ${state === "done" ? "bg-good-soft text-good-ink" : "btn-soft"}`}>
             <Icon size={18} className={state === "busy" ? "animate-spin" : ""} aria-hidden="true" />
             {t(state === "busy" ? "savingOffline" : state === "done" ? "savedOffline" : "saveOffline")}
         </button>
@@ -224,13 +227,15 @@ export default function RouteScreen() {
                     <Timeline
                         onAdd={(day) => setSheet({ day })}
                         onSplit={split}
-                        showHint={!settings.dragHintSeen && route.items.length > 1}
+                        showHint={!settings.dragHintSeen && settings.routeGuideSeen && route.items.length > 1}
                         onHintSeen={() => updateSettings({ dragHintSeen: true })}
                     />
+                    <PhotoPlan />
                 </div>
-                <aside className="mt-8 space-y-5 lg:sticky lg:top-[88px] lg:mt-0">
+                <aside className="mt-8 space-y-5 lg:mt-0">
                     {desktop && <RouteMap desktop />}
                     <BudgetCard />
+                    <BeforeTrip />
                 </aside>
             </div>
 

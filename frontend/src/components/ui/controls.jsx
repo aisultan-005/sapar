@@ -51,11 +51,11 @@ export function Switch({ checked, onChange, label }) {
     );
 }
 
-/** Пустой экран: что случилось и что можно сделать. */
-export function Empty({ icon, title, hint, children }) {
+/** Пустой экран: что случилось и что можно сделать. Вместо значка можно посадить Барсика (art). */
+export function Empty({ icon, art, title, hint, children }) {
     return (
         <div className="mx-auto flex max-w-[420px] flex-col items-center px-4 py-14 text-center">
-            <div className="mb-5 grid h-20 w-20 place-items-center rounded-full bg-accent-soft text-accent-ink">{icon}</div>
+            {art ? <div className="mb-4">{art}</div> : <div className="mb-5 grid h-20 w-20 place-items-center rounded-full bg-accent-soft text-accent-ink">{icon}</div>}
             <h2 className="text-xl font-bold">{title}</h2>
             <p className="mt-2 text-[15px] text-muted">{hint}</p>
             {children && <div className="mt-6 flex w-full flex-col gap-2 xs:w-auto xs:flex-row xs:flex-wrap xs:justify-center">{children}</div>}

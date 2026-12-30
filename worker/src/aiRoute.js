@@ -3,7 +3,7 @@
  * Порядок, дорогу, дни и ночёвки считает приложение: в расстояниях модель ошибается.
  */
 import { cityById } from "../../frontend/src/data/cities.js";
-import { isOpen, places, regions } from "../../frontend/src/data/places.js";
+import { inSeason, isOpen, places, regions } from "../../frontend/src/data/places.js";
 import { roadFrom } from "../../frontend/src/lib/place.js";
 
 const MAX_DAYS = 7;
@@ -14,16 +14,18 @@ export const cleanWishes = (raw) => ({
     city: cityById(raw.start),
     tags: Object.values(TAGS).filter((t) => Array.isArray(raw.tags) && raw.tags.includes(t)),
     days: Math.min(Math.max(Math.round(Number(raw.days)) || 1, 1), MAX_DAYS),
+    month: Number.isInteger(raw.month) && raw.month >= 1 && raw.month <= 12 ? raw.month : null,
 });
 
 /**
  * Места, до которых за столько дней успеть и туда, и обратно: не больше 8 часов за рулём в день.
  * На несколько дней едут за город: места внутри своего города предлагаем только для одного дня.
+ * Месяц известен — оставляем места по сезону. Если таких нет, список пустой, и приложение подберёт само.
  */
-export function reachable({ city, days }) {
+export function reachable({ city, days, month }) {
     const limit = days === 1 ? 4 : 8 * Math.floor(days / 2);
     return places
-        .filter((p) => isOpen(p) && p.sameCity !== city.id && (days === 1 || p.city !== city.id))
+        .filter((p) => isOpen(p) && (!month || inSeason(p, month)) && p.sameCity !== city.id && (days === 1 || p.city !== city.id))
         .map((place) => ({ place, hours: roadFrom(city.id, place).min / 60 }))
         .filter(({ hours }) => hours <= limit)
         .sort((a, b) => a.hours - b.hours);

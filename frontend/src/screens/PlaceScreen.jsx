@@ -15,7 +15,8 @@ import { useSheets } from "../components/layout/AppShell.jsx";
 import MapView from "../components/map/MapView.jsx";
 import { placePin } from "../components/map/pins.jsx";
 import { AddToRouteButton } from "../components/place/AddToRoute.jsx";
-import { LikeButton, PlaceRow, WarningBadge } from "../components/place/PlaceCard.jsx";
+import { LikeButton, PlaceRow, SeasonBadge, WarningBadge } from "../components/place/PlaceCard.jsx";
+import PhotoGuide from "../components/photo/PhotoGuide.jsx";
 import Photo from "../components/ui/Photo.jsx";
 import Flag from "../components/route/Flag.jsx";
 import { flagText } from "../components/route/flags.js";
@@ -81,11 +82,11 @@ function Place({ place }) {
                         <button type="button" onClick={back} aria-label={t("back")} className="icon-btn bg-black/45 text-white backdrop-blur-sm hover:bg-black/60"><ArrowLeft size={21} /></button>
                         <LikeButton place={place} className="bg-black/45" />
                     </div>
-                    <Photo place={place} eager sizes="(min-width: 1024px) 760px, 100vw" className="h-[46dvh] max-h-[440px] min-h-[300px] lg:h-[440px] lg:rounded-[28px]">
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#07161B]/90 via-[#07161B]/25 via-50% to-transparent" />
-                        <div className="absolute inset-x-4 bottom-9 text-white sm:inset-x-6 lg:bottom-7 lg:right-[45%]">
+                    <Photo place={place} eager sizes="(min-width: 1024px) 760px, 100vw" className="h-[58dvh] max-h-[560px] min-h-[320px] lg:h-[520px] lg:max-h-none lg:rounded-[32px]">
+                        <div className="on-photo absolute inset-0" />
+                        <div className="absolute inset-x-4 bottom-12 text-white sm:inset-x-6 lg:bottom-7 lg:right-[45%]">
                             <p className="text-sm font-medium text-white/85">{L(regions[place.region])}</p>
-                            <h1 className="mt-1 text-[32px] font-bold leading-[1.08] sm:text-[42px]">{L(place.name)}</h1>
+                            <h1 className="mt-1 text-[36px] font-bold leading-[1.04] sm:text-[48px]">{L(place.name)}</h1>
                             <p className="mt-1.5 text-base text-white/90">{L(place.lead)}</p>
                             {photo && (
                                 <a href={photo.page} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-white/75 underline-offset-2 hover:underline">
@@ -95,8 +96,11 @@ function Place({ place }) {
                         </div>
                     </Photo>
 
-                    <div className="relative -mt-5 rounded-t-[26px] bg-bg px-4 pt-5 sm:px-6 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-6">
-                        <WarningBadge warning={placeWarning(place, leg.gapKm)} className="mb-4 lg:hidden" />
+                    <div className="relative -mt-8 rounded-t-[32px] bg-bg px-4 pt-6 sm:px-6 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-6">
+                        <div className="mb-4 flex flex-wrap gap-2 empty:hidden">
+                            <WarningBadge warning={placeWarning(place, leg.gapKm)} className="!text-sm" />
+                            {!place.shut && <SeasonBadge months={place.months} className="bg-warn-soft !text-sm text-warn-ink" />}
+                        </div>
                         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
                             <Fact
                                 icon={Car}
@@ -130,6 +134,8 @@ function Place({ place }) {
                                 </div>
                             </section>
                         )}
+
+                        <PhotoGuide place={place} />
 
                         <a href={dgisPlace(L(place.name))} target="_blank" rel="noreferrer" className="btn btn-plain mt-6">
                             {t("openIn2gis")}<ArrowUpRight size={17} aria-hidden="true" />

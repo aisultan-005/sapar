@@ -1,0 +1,36 @@
+/**
+ * Снимки-примеры к советам по съёмке. Wikimedia Commons, свободные лицензии, отобраны 30.12.2026.
+ * w и h нужны, чтобы показывать кадр целиком: метка «встаньте сюда» стоит в долях от краёв снимка.
+ */
+export const shotPhotos = {
+    "charyn-1": { path: "b/b0/Charyn_Canyon%2C_Kazakhstan_03.jpg", w: 5184, h: 3323, author: "Bgag", license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en/" },
+    "charyn-2": { path: "9/9a/Charyn_Canyon_%283991842679%29.jpg", w: 1200, h: 784, author: "Peretz Partensky from San Francisco, USA", license: "CC BY-SA 2.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0/" },
+    "charyn-3": { path: "7/77/Charyn_Canyon.jpg", w: 1200, h: 900, author: "Peretz Partensky", license: "CC BY-SA 2.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/2.0/" },
+    "kolsai-1": { path: "a/af/Kolsay_Lake%2C_2022.jpg", w: 4000, h: 2698, author: "TakingOver", license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en/" },
+    "kolsai-2": { path: "b/ba/Lower_Kolsay_Lake_in_April.jpg", w: 1536, h: 2048, author: "Dylanvt", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "kolsai-3": { path: "e/e6/210804_Middle_Kolsai.jpg", w: 5711, h: 3807, author: "Jjm2311", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "kaindy-1": { path: "b/b8/Kaindy_lake_after_rain.jpg", w: 4032, h: 3024, author: "Katariyakartikey", license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en/" },
+    "kaindy-2": { path: "c/c2/IMG_9366-Kaindy-e.jpg", w: 1600, h: 1200, author: "Jonas Satkauskas", license: "CC BY-SA 2.5", licenseUrl: "https://creativecommons.org/licenses/by-sa/2.5/" },
+    "kaindy-3": { path: "1/1a/Lake_Kaindy%2C_Kazakhstan.jpg", w: 2048, h: 1362, author: "Anna Powaska", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "okzhetpes-1": { path: "4/49/%D0%91%D1%83%D1%80%D0%B0%D0%B1%D0%B0%D0%B9_%D1%82%D0%B0%D0%B1%D0%B8%D2%93%D0%B8_%D0%BF%D0%B0%D1%80%D0%BA%D1%96._%D0%9E%D2%9B%D0%B6%D0%B5%D1%82%D0%BF%D0%B5%D1%81_%D1%82%D0%B0%D1%83%D1%8B._%D2%9A%D0%B0%D0%B7%D0%B0%D2%9B%D1%81%D1%82%D0%B0%D0%BD.jpg", w: 2416, h: 4032, author: "Kamazhay", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/" },
+    "okzhetpes-2": { path: "d/df/Okzhetpes_and_Zhumbaktas_peaks%2C_November_2022.jpg", w: 3079, h: 4800, author: "Noiembrie", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "burabay-1": { path: "2/2a/Burabay_winter.jpg", w: 6004, h: 3002, author: "Казбеков Нуржан Есенгельдиевич", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "bozzhyra-1": { path: "a/a7/On_the_ocean%27s_bottom.jpg", w: 2268, h: 4032, author: "Altynaya", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "bozzhyra-2": { path: "f/f2/Bozzhyra_Valley_in_Karakiya%2C_Mangystau%2C_Kazakhstan_%28May_2024%29.jpg", w: 3648, h: 2432, author: "Sergio Agostinelli", license: "CC BY 2.0", licenseUrl: "https://creativecommons.org/licenses/by/2.0/" },
+    "turkistan-1": { path: "7/76/Mausoleum_of_Khoja_Ahmed_Yasawi_%287519819652%29.jpg", w: 2324, h: 1244, author: "Ken and Nyetta", license: "CC BY 2.0", licenseUrl: "https://creativecommons.org/licenses/by/2.0/" },
+    "turkistan-2": { path: "f/fe/Mausoleum_of_Khoja_Ahmed_Yasawi_in_Turkistan_6.jpg", w: 6000, h: 4000, author: "Adam Harangozó", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "turkistan-3": { path: "6/6d/Mausoleum_of_Khoja_Ahmed_Yasawi_11.jpg", w: 4032, h: 3024, author: "Davide Mauro", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    "big-almaty-lake-1": { path: "b/b9/A_group_of_tourists_at_Big_Almaty_Lake_in_Kazakhstan.JPG", w: 4608, h: 3456, author: "Rudolph.A.furtado", license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en/" },
+    "big-almaty-lake-2": { path: "0/06/Big_Almaty_Lake_%28144054073%29.jpeg", w: 2048, h: 1266, author: "Valihan Konurbayev", license: "CC BY 3.0", licenseUrl: "https://creativecommons.org/licenses/by/3.0/" },
+    "kok-tobe-1": { path: "a/ae/Almaty%2C_Kok-tobe_exposition_%28edit%29.jpg", w: 2000, h: 924, author: "Edgarpo01, Tiouraren", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/" },
+    "kok-tobe-2": { path: "f/fe/Sunset_over_the_Almaty_seen_from_Kok_Tobe_mountain%2C_pic_2.jpg", w: 2048, h: 1536, author: "Vmenkov", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/" },
+    "singing-dune-1": { path: "4/4b/Altyn_Emel_2020_4.jpg", w: 4608, h: 3456, author: "Sane4o", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+    "singing-dune-2": { path: "9/9e/210723_Altyn_Emel_Singing_Dune_valley.jpg", w: 2048, h: 1536, author: "Jjm2311", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+    "tanbaly-1": { path: "6/61/Petroglyphs_in_Tamgaly%2C_Kazakhstan_01.jpg", w: 3464, h: 2309, author: "Ninaras", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+    "tanbaly-2": { path: "0/03/Tamgaly_Petroglyphs_Human_and_the_Deer.jpg", w: 2592, h: 1728, author: "Tokatosha", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0" },
+    "shymbulak-1": { path: "8/8d/Shymbulak%2C_Almaty_%28P1180200%29.jpg", w: 4499, h: 3374, author: "Matti Blume", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/deed.en" },
+    "shymbulak-2": { path: "9/9c/Shymbulak%2C_Almaty_%28P1180180%29.jpg", w: 4608, h: 3072, author: "Matti Blume", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/deed.en" },
+    "karkaraly-1": { path: "1/10/Karkaraly_National_Park_7.jpg", w: 2560, h: 1920, author: "S. Reznichenko (Kgnpp)", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0" },
+    "karkaraly-2": { path: "f/f2/Karkaraly_National_Park_12.jpg", w: 3504, h: 2336, author: "Kgnpp", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0" },
+    "karkaraly-3": { path: "6/6e/Karkaraly_National_Park_3.jpg", w: 4288, h: 2365, author: "S. Reznichenko (Kgnpp)", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0" },
+};

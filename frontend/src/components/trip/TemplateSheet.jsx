@@ -7,6 +7,8 @@ import { buildSchedule } from "../../lib/schedule.js";
 import { newId } from "../../state/route.js";
 import { useApp } from "../../state/AppState.jsx";
 import { useLang } from "../../i18n/LanguageContext.jsx";
+import { commonMonths } from "../../lib/place.js";
+import { SeasonBadge } from "../place/PlaceCard.jsx";
 import Photo from "../ui/Photo.jsx";
 import Sheet from "../ui/Sheet.jsx";
 import TripPreview, { TripFacts } from "./TripPreview.jsx";
@@ -34,6 +36,7 @@ export default function TemplateSheet({ tpl, onClose, onTake }) {
             }
         >
             <Photo place={placeById(tpl.cover)} sizes="520px" className="mb-5 aspect-[16/9] rounded-[18px]" credit />
+            <SeasonBadge months={commonMonths(route.items.map((it) => it.placeId).filter((x) => x != null))} className="mb-4 bg-warn-soft !text-sm text-warn-ink" />
             <div className="mb-6"><TripFacts schedule={schedule} budget={budget} /></div>
             <TripPreview schedule={schedule} start={route.start} />
         </Sheet>

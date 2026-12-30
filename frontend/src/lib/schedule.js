@@ -92,7 +92,7 @@ function rowFlags({ item, index, leg, arrive, date, month, sun }) {
 /**
  * Считает маршрут по дням: когда выехать, когда приехать, сколько за рулём и на что обратить внимание.
  */
-export function buildSchedule(route, { month: currentMonth = new Date().getMonth() + 1 } = {}) {
+export function buildSchedule(route, { month: currentMonth = route.month ?? new Date().getMonth() + 1 } = {}) {
     const groups = groupByDay(route.items);
     const home = cityPoint(route.start);
     const returnHome = route.returnHome !== false;

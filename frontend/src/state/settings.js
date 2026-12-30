@@ -17,6 +17,9 @@ const read = (raw) => {
         theme: THEMES.includes(s.theme) ? s.theme : s.darkMode ? "dark" : "system",
         city: isCityId(s.city) ? s.city : DEFAULT_CITY,
         dragHintSeen: Boolean(s.dragHintSeen),
+        // Барсик показывает каждую часть один раз. Повтор — в профиле
+        guideSeen: Boolean(s.guideSeen),
+        routeGuideSeen: Boolean(s.routeGuideSeen),
     };
 };
 
@@ -27,7 +30,7 @@ export function useSettings() {
 
     useEffect(() => {
         document.documentElement.dataset.theme = dark ? "dark" : "light";
-        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0A1519" : "#F1F5F5");
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0A1519" : "#F8F5EF");
     }, [dark]);
 
     return useMemo(

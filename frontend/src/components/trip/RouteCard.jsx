@@ -3,7 +3,9 @@ import { cityById } from "../../data/cities.js";
 import { placeById } from "../../data/places.js";
 import { buildSchedule } from "../../lib/schedule.js";
 import { routeFromTemplate } from "../../lib/template.js";
+import { commonMonths } from "../../lib/place.js";
 import { useLang } from "../../i18n/LanguageContext.jsx";
+import { SeasonBadge } from "../place/PlaceCard.jsx";
 import Photo from "../ui/Photo.jsx";
 
 /** Нить с точками: сколько остановок в маршруте, видно без чтения. */
@@ -27,7 +29,7 @@ export const templateSchedule = (tpl) => {
 };
 
 /** Готовый маршрут. Километры и часы посчитаны расписанием, а не написаны руками. */
-export default function RouteCard({ tpl, onOpen, eager }) {
+export default function RouteCard({ tpl, onOpen, eager, guide }) {
     const { t, tn, L, km, dur } = useLang();
     const s = useMemo(() => templateSchedule(tpl), [tpl]);
     const stops = tpl.days.flat().filter((x) => typeof x === "number").length;
@@ -35,14 +37,16 @@ export default function RouteCard({ tpl, onOpen, eager }) {
     return (
         <button
             type="button"
+            data-guide={guide}
             onClick={onOpen}
-            className="group relative block h-[320px] w-[78vw] max-w-[300px] shrink-0 overflow-hidden rounded-[24px] text-left text-white shadow-e1 transition-shadow duration-200 hover:shadow-e2 lg:w-auto lg:max-w-none"
+            className="group relative block h-[380px] w-[80vw] max-w-[320px] shrink-0 overflow-hidden rounded-[28px] text-left text-white shadow-e1 transition-shadow duration-200 hover:shadow-e2 lg:w-auto lg:max-w-none"
         >
             <Photo place={placeById(tpl.cover)} eager={eager} sizes="(min-width: 1024px) 380px, 300px" className="h-full w-full">
-                <div className="absolute inset-0 bg-gradient-to-t from-[#07161B] via-[#07161B]/55 via-45% to-transparent" />
+                <div className="on-photo absolute inset-0" />
             </Photo>
-            <span className="absolute left-4 top-4 rounded-full bg-black/45 px-3 py-1.5 text-sm font-medium backdrop-blur-sm">
-                {L(cityById(tpl.start).from)}
+            <span className="absolute inset-x-4 top-4 flex flex-wrap gap-1.5">
+                <span className="rounded-full bg-black/45 px-3 py-1.5 text-sm font-medium backdrop-blur-sm">{L(cityById(tpl.start).from)}</span>
+                <SeasonBadge months={commonMonths(tpl.days.flat().filter((x) => typeof x === "number"))} className="bg-black/45 !px-3 !text-sm backdrop-blur-sm" />
             </span>
             <span className="absolute inset-x-5 bottom-5 block">
                 <Thread count={stops} className="mb-3 text-[#E2B457]" />

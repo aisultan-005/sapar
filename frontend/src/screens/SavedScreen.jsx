@@ -1,4 +1,4 @@
-import { Heart, Route as RouteIcon } from "lucide-react";
+import { Route as RouteIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { placeById } from "../data/places.js";
 import { useTitle } from "../hooks/usePage.js";
@@ -11,6 +11,7 @@ import { useApp } from "../state/AppState.jsx";
 import { useSheets } from "../components/layout/AppShell.jsx";
 import PlaceCard from "../components/place/PlaceCard.jsx";
 import { Empty } from "../components/ui/controls.jsx";
+import Bars from "../components/guide/Bars.jsx";
 
 export default function SavedScreen() {
     const { t, tn } = useLang();
@@ -41,7 +42,7 @@ export default function SavedScreen() {
                     {list.map(({ place, leg }) => <PlaceCard key={place.id} place={place} leg={leg} />)}
                 </div>
             ) : (
-                <Empty icon={<Heart size={32} aria-hidden="true" />} title={t("savedEmpty")} hint={t("savedEmptyHint")}>
+                <Empty art={<Bars size={132} />} title={t("savedEmpty")} hint={t("savedEmptyHint")}>
                     <Link to="/" className="btn btn-primary">{t("findPlaces")}</Link>
                 </Empty>
             )}

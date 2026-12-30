@@ -17,17 +17,18 @@ const useCounts = () => {
     return { stops: trip.route.items.filter((it) => it.kind !== "stay").length, likes: likes.length };
 };
 
-export function Logo() {
+/** onPhoto — логотип и язык лежат на снимке: белым и с тенью. */
+export function Logo({ onPhoto = false }) {
     return (
-        <Link to="/" className="inline-flex min-h-[44px] items-center gap-2 text-accent" aria-label="Sapar">
+        <Link to="/" className={`inline-flex min-h-[44px] items-center gap-2 ${onPhoto ? "text-white" : "text-accent"}`} aria-label="Sapar">
             <Shanyrak size={28} />
-            <span className="font-display text-[22px] font-extrabold tracking-tight text-ink">Sapar</span>
+            <span className={`font-display text-[22px] font-extrabold tracking-tight ${onPhoto ? "" : "text-ink"}`}>Sapar</span>
         </Link>
     );
 }
 
 /** Язык виден сразу: в Казахстане его ищут в первую очередь. */
-export function LangSwitch({ className = "" }) {
+export function LangSwitch({ className = "", onPhoto = false }) {
     const { lang, setLang, t } = useLang();
     return (
         <div role="radiogroup" aria-label={t("language")} className={`flex ${className}`}>
@@ -39,7 +40,9 @@ export function LangSwitch({ className = "" }) {
                     aria-checked={lang === l}
                     onClick={() => setLang(l)}
                     className={`min-h-[44px] rounded-full px-2.5 text-[13px] font-semibold transition-colors ${
-                        lang === l ? "text-accent-ink underline decoration-gold decoration-2 underline-offset-[6px]" : "text-muted hover:text-ink"
+                        lang === l
+                            ? `${onPhoto ? "text-white" : "text-accent-ink"} underline decoration-gold decoration-2 underline-offset-[6px]`
+                            : onPhoto ? "text-white/80 hover:text-white" : "text-muted hover:text-ink"
                     }`}
                 >
                     {l}
@@ -55,17 +58,18 @@ export function BottomNav() {
     return (
         <nav
             aria-label={t("navMain")}
-            className="fixed inset-x-0 bottom-0 z-[1200] border-t border-line bg-surface/95 backdrop-blur-md lg:hidden"
-            style={{ paddingBottom: "var(--safe-b)" }}
+            className="fixed inset-x-3 z-[1200] mx-auto max-w-[480px] rounded-[26px] bg-surface/95 shadow-nav backdrop-blur-xl lg:hidden"
+            style={{ bottom: "calc(var(--safe-b) + 8px)" }}
         >
-            <ul className="mx-auto flex h-[var(--nav-h)] max-w-[560px] items-stretch px-1">
+            <ul className="flex h-[calc(var(--nav-h)-12px)] items-stretch px-1.5">
                 {TABS.map(({ to, key, icon: Icon, end, count }) => (
                     <li key={to} className="flex-1">
                         <NavLink
                             to={to}
                             end={end}
+                            data-guide={key}
                             className={({ isActive }) =>
-                                `flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${isActive ? "text-accent-ink" : "text-muted"}`
+                                `flex h-full flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-[22px] text-xs font-medium max-[374px]:text-[11px] transition-colors ${isActive ? "text-accent-ink" : "text-muted"}`
                             }
                         >
                             {({ isActive }) => (
@@ -102,6 +106,7 @@ export function TopBar() {
                             key={to}
                             to={to}
                             end={end}
+                            data-guide={key}
                             className={({ isActive }) =>
                                 `inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors ${
                                     isActive ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink"

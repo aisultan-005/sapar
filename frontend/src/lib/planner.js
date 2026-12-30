@@ -1,4 +1,4 @@
-import { isOpen, placeById, places } from "../data/places.js";
+import { inSeason, isOpen, placeById, places } from "../data/places.js";
 import { buildSchedule, cityPoint, DAY_START, itemPoint, LIMITS } from "./schedule.js";
 import { arrangePlaces, stayNear } from "./optimize.js";
 import { roadLeg } from "./roads.js";
@@ -98,10 +98,11 @@ function draft({ first, pool, home, days, match }) {
  * больше мест по интересам, меньше часов за рулём, заняты все дни.
  * Возвращает { items, days }: days может быть меньше запрошенного, если мест рядом мало.
  * Если за столько дней не успеть ничего — пустой список и needDays: сколько дней хватит.
+ * month — когда едут: в декабре летние озёра не предлагаем, пока есть что-то по сезону.
  */
 export function planLocally(request, makeId) {
     const best = findPlan(request);
-    if (best) return { items: best.items.map((it) => ({ ...it, id: makeId() })), days: best.usedDays };
+    if (best) return { items: best.items.map((it) => ({ ...it, id: makeId() })), days: best.usedDays, offSeason: best.offSeason };
     let needDays = null;
     for (let d = request.days + 1; d <= Math.max(3, request.days + 1) && !needDays; d++) {
         if (findPlan({ ...request, days: d })) needDays = d;
@@ -109,11 +110,20 @@ export function planLocally(request, makeId) {
     return { items: [], days: 0, needDays };
 }
 
-function findPlan({ start, days, interests }) {
+/** Сначала ищем среди мест, которые хороши в этот месяц. Не нашлось — берём все, но честно говорим об этом. */
+function findPlan(request) {
+    const { month } = request;
+    const good = month ? searchPlan(request, (p) => inSeason(p, month)) : null;
+    if (good) return { ...good, offSeason: false };
+    const any = searchPlan(request, () => true);
+    return any && { ...any, offSeason: Boolean(month) };
+}
+
+function searchPlan({ start, days, interests }, fits) {
     const cats = new Set(INTERESTS.filter((i) => interests.includes(i.value)).map((i) => i.cat));
     const match = (p) => p.cats.filter((c) => cats.has(c)).length;
     const home = cityPoint(start);
-    const suits = places.filter((p) => p.sameCity !== start && isOpen(p) && (cats.size === 0 || match(p) > 0));
+    const suits = places.filter((p) => p.sameCity !== start && isOpen(p) && fits(p) && (cats.size === 0 || match(p) > 0));
     // Из дома на несколько дней едут за город: места внутри своего города оставляем для однодневных поездок.
     const outside = days > 1 ? suits.filter((p) => p.city !== start) : suits;
 

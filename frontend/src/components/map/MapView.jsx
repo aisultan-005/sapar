@@ -16,7 +16,8 @@ function Fit({ points, fitKey, padding = [48, 48, 48, 48] }) {
     useEffect(() => {
         const [top, right, bottom, left] = padding;
         const opts = { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom], maxZoom: 12, animate: false };
-        if (points.length === 1) map.setView(points[0], 10, { animate: false });
+        // Одна точка: ставим её в середину видимой части, а не под шторку
+        if (points.length === 1) map.setView(map.unproject(map.project(points[0], 10).add([(right - left) / 2, (bottom - top) / 2]), 10), 10, { animate: false });
         else map.fitBounds(points.length ? points : KZ_BOUNDS, opts);
     }, [map, fitKey]);
     return null;

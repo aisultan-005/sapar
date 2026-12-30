@@ -16,9 +16,20 @@ const readLikes = (raw) => {
     }
 };
 
+/** Снятые кадры: только известные приложению. */
+const readShots = (raw) => {
+    try {
+        const ids = JSON.parse(raw);
+        return Array.isArray(ids) ? ids.filter((id) => typeof id === "string").slice(0, 200) : [];
+    } catch {
+        return [];
+    }
+};
+
 export function AppStateProvider({ children }) {
     const { settings, dark, updateSettings } = useSettings();
     const [likes, setLikes] = useStored("sapar_likes", readLikes);
+    const [shotsDone, setShotsDone] = useStored("sapar_shots", readShots);
     const trip = useRoute(settings.city);
     const [toast, setToast] = useState(null);
     const toastId = useRef(0);
@@ -34,9 +45,11 @@ export function AppStateProvider({ children }) {
         [setLikes]
     );
 
+    const toggleShot = useCallback((id) => setShotsDone((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])), [setShotsDone]);
+
     const value = useMemo(
-        () => ({ settings, dark, updateSettings, city: settings.city, likes, toggleLike, trip, notify }),
-        [settings, dark, updateSettings, likes, toggleLike, trip, notify]
+        () => ({ settings, dark, updateSettings, city: settings.city, likes, toggleLike, shotsDone, toggleShot, trip, notify }),
+        [settings, dark, updateSettings, likes, toggleLike, shotsDone, toggleShot, trip, notify]
     );
 
     return (

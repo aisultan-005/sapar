@@ -79,8 +79,27 @@
 @keyframes sheet-up { from { transform: translateY(100%); } }
 .anim-rise  { animation: rise .35s cubic-bezier(.2,.7,.2,1) both; }
 .anim-fade  { animation: fade .2s ease-out both; }
-.anim-sheet { animation: sheet-up .32s cubic-bezier(.2,.7,.2,1) both; }
+.anim-sheet { animation: sheet-up .32s cubic-bezier(.2,.7,.2,1); }
 @media (min-width: 640px) { .anim-sheet { animation-name: rise; } }
+/* Окно снизу: --shift двигает палец, --fade осветляет фон вместе с ним */
+.sheet { transform: translateY(var(--shift, 0px)); transition: transform .24s cubic-bezier(.2,.7,.2,1); }
+.sheet[data-drag] { transition: none; animation: none; }
+.sheet::backdrop { background: var(--scrim); opacity: var(--fade, 1); transition: opacity .24s ease-out; }
+.sheet[data-drag]::backdrop { transition: none; }
+
+/* Ряд карточек, который листают по одной */
+.snap-rail { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.snap-rail::-webkit-scrollbar { display: none; }
+.snap-rail > * { flex-shrink: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+
+/* Текст поверх фото читается на любом снимке */
+.on-photo { background: linear-gradient(to top, rgb(7 22 27 / .88), rgb(7 22 27 / .5) 38%, transparent 72%); }
+.glass { background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .28); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); }
+
+/* Изменилось время или дорога: золотая подложка гаснет сама */
+.changed { background: rgb(var(--gold-soft)); color: rgb(var(--gold-ink)); border-radius: 7px; box-shadow: 0 0 0 4px rgb(var(--gold-soft)); }
+.changed-fade { animation: changed 1.8s ease-out; border-radius: 7px; }
+@keyframes changed { 0%, 45% { background: rgb(var(--gold-soft)); box-shadow: 0 0 0 4px rgb(var(--gold-soft)); } }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

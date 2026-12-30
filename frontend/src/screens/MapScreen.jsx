@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import { LocateFixed, Maximize, Minus, Plus, Route as RouteIcon, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LocateFixed, Maximize, Minus, Plus, Route as RouteIcon, X } from "lucide-react";
 import { Marker } from "react-leaflet";
 import { Link, useSearchParams } from "react-router-dom";
 import { cityById } from "../data/cities.js";
 import { categories } from "../data/filters.js";
-import { placeBySlug, places } from "../data/places.js";
+import { placeById, placeBySlug, places } from "../data/places.js";
 import { useDesktop } from "../hooks/useMedia.js";
+import { useSnapRail } from "../hooks/useSnapRail.js";
 import { useTitle } from "../hooks/usePage.js";
 import { useLang } from "../i18n/LanguageContext.jsx";
 import { clusterPlaces } from "../lib/cluster.js";
@@ -16,34 +17,57 @@ import { useShapes } from "../state/route.js";
 import MapSheet from "../components/map/MapSheet.jsx";
 import MapView, { RouteLines, RouteStops } from "../components/map/MapView.jsx";
 import { clusterPin, mePin, placePin } from "../components/map/pins.jsx";
-import { PlaceRow, RoadLine, WarningBadge } from "../components/place/PlaceCard.jsx";
+import { PlaceRow, RoadLine, SeasonBadge, WarningBadge } from "../components/place/PlaceCard.jsx";
 import TripPreview from "../components/trip/TripPreview.jsx";
 import Photo from "../components/ui/Photo.jsx";
 import { Empty, Segmented } from "../components/ui/controls.jsx";
 import { AddToRouteButton } from "../components/place/AddToRoute.jsx";
 
-function SelectedCard({ place, onClose }) {
+function SelectedCard({ place }) {
     const { t, L } = useLang();
     const { city } = useApp();
     const leg = roadFrom(city, place);
+    const warning = placeWarning(place, leg.gapKm);
     return (
-        <article className="anim-rise card absolute inset-x-3 bottom-3 z-[800] flex gap-3 p-3 sm:left-auto sm:right-4 sm:w-[400px]">
+        <article className="card flex w-full gap-3 p-3">
             <Link to={`/place/${place.slug}`} className="shrink-0" tabIndex={-1} aria-hidden="true">
                 <Photo place={place} sizes="112px" className="h-full min-h-[124px] w-[104px] rounded-[16px]" />
             </Link>
             <div className="flex min-w-0 flex-1 flex-col">
-                <h2 className="pr-10 text-base font-bold leading-snug">{L(place.name)}</h2>
+                <h2 className="text-base font-bold leading-snug"><Link to={`/place/${place.slug}`}>{L(place.name)}</Link></h2>
                 <RoadLine leg={leg} className="mt-1" />
-                <WarningBadge warning={placeWarning(place, leg.gapKm)} className="mt-1.5 self-start" />
+                {warning ? <WarningBadge warning={warning} className="mt-1.5 self-start" /> : <SeasonBadge months={place.months} className="mt-1.5 self-start bg-surface-2 text-ink-2" />}
                 <div className="mt-auto flex gap-2 pt-3">
-                    <Link to={`/place/${place.slug}`} className="btn btn-plain flex-1 px-3">{t("openPlace")}</Link>
-                    <AddToRouteButton place={place} className="flex-1 px-3" compact />
+                    <Link to={`/place/${place.slug}`} className="btn btn-plain flex-auto whitespace-nowrap px-3 text-sm max-[374px]:hidden">{t("openPlace")}</Link>
+                    <AddToRouteButton place={place} className="flex-auto whitespace-nowrap px-3 text-sm" compact />
                 </div>
             </div>
-            <button type="button" onClick={onClose} aria-label={t("close")} className="icon-btn absolute right-1.5 top-1.5 text-muted hover:text-ink">
-                <X size={20} />
-            </button>
         </article>
+    );
+}
+
+/** Места по одному: пролистнул карточку — карта переехала к следующему. Кнопки делают то же без жеста. */
+function PlaceRail({ box, list, selected, onSelect, onClose }) {
+    const { t, L } = useLang();
+    const index = list.findIndex((p) => p.id === selected.id);
+    const rail = useSnapRail(index, (i) => list[i] && onSelect(list[i]));
+    const btn = "grid h-11 w-11 place-items-center rounded-full hover:bg-surface-2 disabled:opacity-35";
+    return (
+        <section ref={box} aria-label={t("mapCards")} className="anim-rise absolute inset-x-0 bottom-3 z-[800] sm:left-auto sm:right-4 sm:w-[400px]">
+            <div className="mb-2 flex items-center justify-between px-3 sm:px-0">
+                <div className="flex items-center rounded-full bg-surface shadow-e2">
+                    <button type="button" className={btn} onClick={() => rail.go(-1)} disabled={index <= 0} aria-label={t("mapPrev")}><ChevronLeft size={21} /></button>
+                    <span className="num min-w-[56px] text-center text-sm font-semibold" aria-live="polite">
+                        <span className="sr-only">{L(selected.name)}, </span>{t("shotOf", { n: index + 1, total: list.length })}
+                    </span>
+                    <button type="button" className={btn} onClick={() => rail.go(1)} disabled={index >= list.length - 1} aria-label={t("mapNext")}><ChevronRight size={21} /></button>
+                </div>
+                <button type="button" onClick={onClose} aria-label={t("close")} className="icon-btn bg-surface shadow-e2 hover:bg-surface-2"><X size={20} /></button>
+            </div>
+            <div ref={rail.ref} onScroll={rail.onScroll} className="snap-rail relative gap-2 px-[22px] pb-1 sm:px-0">
+                {list.map((p) => <SelectedCard key={p.id} place={p} />)}
+            </div>
+        </section>
     );
 }
 
@@ -53,6 +77,7 @@ export default function MapScreen() {
     const [params, setParams] = useSearchParams();
     const desktop = useDesktop();
     const map = useRef(null);
+    const box = useRef(null);
     const hasRoute = trip.route.items.length > 0;
     const mode = params.get("view") === "route" && hasRoute ? "route" : "places";
     const selected = placeBySlug(params.get("place"));
@@ -68,6 +93,16 @@ export default function MapScreen() {
         setParams(q, { replace: true });
     };
     const select = (place) => update({ place: place?.slug ?? null });
+    /** Карта едет за карточкой: место встаёт над ней, а не под ней. */
+    const follow = (place) => {
+        const m = map.current;
+        select(place);
+        if (!m) return;
+        const zoom = Math.max(m.getZoom(), place.city ? 11 : 8);
+        const target = m.unproject(m.project(place.coords, zoom).add([0, desktop ? 0 : (box.current?.offsetHeight ?? 220) / 2]), zoom);
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) m.setView(target, zoom, { animate: false });
+        else m.flyTo(target, zoom, { duration: 0.6 });
+    };
 
     const list = useMemo(() => {
         const base = visiblePlaces(places, city);
@@ -77,6 +112,11 @@ export default function MapScreen() {
         const list = places.filter((p) => (!cat || p.cats.includes(cat)) && p.id !== selected?.id);
         return clusterPlaces(list, zoom);
     }, [cat, zoom, selected]);
+    // Карточки идут в том же порядке, что список. В режиме маршрута — по остановкам.
+    const cards = useMemo(() => {
+        const base = mode === "route" ? [...new Set(trip.route.items.map((it) => placeById(it.placeId)).filter(Boolean))] : list.map((x) => x.place);
+        return !selected || base.some((p) => p.id === selected.id) ? base : [selected, ...base];
+    }, [mode, trip.route.items, list, selected]);
     const shapes = useShapes(trip.schedule, trip.route.start, trip.onRoads);
 
     const routePoints = useMemo(
@@ -136,10 +176,7 @@ export default function MapScreen() {
                         place={place}
                         leg={leg}
                         active={selected?.id === place.id}
-                        onClick={() => {
-                            select(place);
-                            map.current?.setView(place.coords, Math.max(map.current.getZoom(), place.city ? 11 : 8));
-                        }}
+                        onClick={() => follow(place)}
                     />
                 </li>
             ))}
@@ -163,7 +200,7 @@ export default function MapScreen() {
                 <MapView
                     points={points}
                     fitKey={`${mode}-${mode === "route" ? trip.route.items.map((i) => i.id).join() : `${cat}-${city}`}`}
-                    padding={desktop ? [48, 48, 48, 48] : [48, 48, 400, 48]}
+                    padding={desktop ? [48, 48, 48, 48] : [48, 48, startPlace ? 270 : 400, 48]}
                     onZoom={setZoom}
                     onClick={() => selected && select(null)}
                     onMap={(m) => (map.current = m)}
@@ -212,7 +249,7 @@ export default function MapScreen() {
                     {body}
                 </MapSheet>
             )}
-            {selected && <SelectedCard key={selected.id} place={selected} onClose={() => select(null)} />}
+            {selected && <PlaceRail box={box} list={cards} selected={selected} onSelect={follow} onClose={() => select(null)} />}
         </div>
     );
 }

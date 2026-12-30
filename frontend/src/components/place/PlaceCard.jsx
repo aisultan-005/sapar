@@ -1,4 +1,4 @@
-import { Car, Heart, TriangleAlert } from "lucide-react";
+import { CalendarRange, Car, Heart, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useApp } from "../../state/AppState.jsx";
 import { useLang } from "../../i18n/LanguageContext.jsx";
@@ -51,24 +51,40 @@ export function WarningBadge({ warning, className = "" }) {
     );
 }
 
-/** Карточка места в сетке. */
+const thisMonth = () => new Date().getMonth() + 1;
+
+/** Не сезон — говорим, когда ехать, а не просто «плохо». */
+export function SeasonBadge({ months: list, month = thisMonth(), short, className = "" }) {
+    const { t, months } = useLang();
+    if (!list?.length || list.includes(month)) return null;
+    return <span className={`badge ${className}`}><CalendarRange size={13} aria-hidden="true" className="shrink-0" />{short ? <><span className="sr-only">{t("seasonBest", { months: "" })}</span>{months(list)}</> : t("seasonBest", { months: months(list) })}</span>;
+}
+
+/** Карточка места в сетке: снимок на всю карточку, поверх — имя и дорога. */
 export default function PlaceCard({ place, leg, eager }) {
     const { L } = useLang();
+    const warning = placeWarning(place, leg?.gapKm);
     return (
         <article className="group relative">
-            <Link to={`/place/${place.slug}`} className="card block h-full overflow-hidden rounded-card transition-shadow duration-200 hover:shadow-e2">
+            <Link to={`/place/${place.slug}`} className="block overflow-hidden rounded-[24px] text-white shadow-e1 transition-shadow duration-200 hover:shadow-e2">
                 <Photo
                     place={place}
                     eager={eager}
                     sizes="(min-width: 1024px) 280px, (min-width: 640px) 33vw, 50vw"
-                    className="aspect-[4/3]"
-                />
-                <div className="p-3 pb-3.5 sm:p-4">
-                    <h3 className="text-[15px] font-semibold leading-snug sm:text-base">{L(place.name)}</h3>
-                    <p className="mt-0.5 line-clamp-2 text-sm text-muted">{L(place.lead)}</p>
-                    <RoadLine leg={leg} className="mt-2 text-ink-2" />
-                    <WarningBadge warning={placeWarning(place, leg?.gapKm)} className="mt-2" />
-                </div>
+                    className="aspect-[3/4] [&>img]:transition-transform [&>img]:duration-500 [&>img]:ease-out group-hover:[&>img]:scale-[1.03]"
+                >
+                    <div className="on-photo absolute inset-0" />
+                    <div className="absolute inset-x-3 bottom-3.5 sm:inset-x-4 sm:bottom-4">
+                        {warning ? (
+                            <WarningBadge warning={warning} className="mb-2" />
+                        ) : (
+                            <SeasonBadge short months={place.months} className="mb-2 bg-black/45 text-white backdrop-blur-sm" />
+                        )}
+                        <h3 className="text-[17px] font-bold leading-tight sm:text-[19px]">{L(place.name)}</h3>
+                        <p className="mt-1 hidden truncate text-sm text-white/85 sm:block">{L(place.lead)}</p>
+                        <RoadLine leg={leg} className="mt-1.5 !text-[13px] !text-white/90 sm:!text-sm" />
+                    </div>
+                </Photo>
             </Link>
             <LikeButton place={place} className="absolute right-2 top-2" />
         </article>
@@ -78,13 +94,14 @@ export default function PlaceCard({ place, leg, eager }) {
 /** Строка места в списках: карта, выбор остановки, «рядом». */
 export function PlaceRow({ place, leg, onClick, to, active, trailing }) {
     const { L } = useLang();
+    const warning = placeWarning(place, leg?.gapKm);
     const body = (
         <>
             <Photo place={place} sizes="72px" className="h-[68px] w-[68px] shrink-0 rounded-inner" />
             <span className="min-w-0 flex-1 text-left">
                 <span className="block font-semibold leading-snug">{L(place.name)}</span>
                 <RoadLine leg={leg} className="mt-1" />
-                <WarningBadge warning={placeWarning(place, leg?.gapKm)} className="mt-1.5" />
+                {warning ? <WarningBadge warning={warning} className="mt-1.5 !flex w-fit" /> : <SeasonBadge months={place.months} className="mt-1.5 !flex w-fit bg-surface-2 text-ink-2" />}
             </span>
             {trailing}
         </>

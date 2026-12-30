@@ -37,6 +37,9 @@ export const regions = {
     kyzylorda:    { ru: "Кызылординская область", kk: "Қызылорда облысы", en: "Kyzylorda Region" },
 };
 
+/** Хорошо ли ехать в этом месяце. Без списка месяцев — круглый год. */
+export const inSeason = (p, month) => !p.months || p.months.includes(month);
+
 export const places = [
     // ── Горы, каньоны, озёра ─────────────────────────────────────────
     {

@@ -67,6 +67,7 @@ export function LanguageProvider({ children }) {
             dur: (v, o) => format.fmtDur(v, code, o),
             money: (v) => format.fmtMoney(v, code),
             months: (v) => format.fmtMonths(v, code),
+            monthName: (v) => format.fmtMonthName(v, code),
             date: (v) => format.fmtDate(v, code),
         };
     }, [lang, code, setLang]);

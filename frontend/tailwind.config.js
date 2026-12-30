@@ -31,7 +31,7 @@ export default {
                 base: ["1rem", { lineHeight: "1.5rem" }],
             },
             borderRadius: { card: "20px", inner: "14px" },
-            boxShadow: { e1: "var(--e1)", e2: "var(--e2)" },
+            boxShadow: { e1: "var(--e1)", e2: "var(--e2)", nav: "var(--nav)" },
             transitionTimingFunction: { out: "cubic-bezier(.2,.7,.2,1)" },
         },
     },

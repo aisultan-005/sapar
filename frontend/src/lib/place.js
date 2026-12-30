@@ -1,6 +1,6 @@
 import { parkFees } from "../data/fees.js";
 import { cityById } from "../data/cities.js";
-import { placeById, places } from "../data/places.js";
+import { inSeason, placeById, places } from "../data/places.js";
 import { templateById } from "../data/templates.js";
 import { baseByKey, cityPoint } from "./schedule.js";
 import { roadLeg } from "./roads.js";
@@ -23,6 +23,21 @@ export const tripOrder = (list, cityId) => {
     const sorted = byRoad(list, cityId);
     return [...sorted.filter((x) => x.place.city !== cityId), ...sorted.filter((x) => x.place.city === cityId)];
 };
+
+/** Дальше этого за один день не съездить. */
+const NEAR_MIN = 6 * 60;
+
+/** Сначала то, что хорошо в этом месяце и не за сутки пути. Порядок внутри половин не меняется. */
+export function seasonFirst(list, month) {
+    const now = ({ place, leg }) => inSeason(place, month) && !place.shut && leg.min <= NEAR_MIN;
+    return [...list.filter(now), ...list.filter((x) => !now(x))];
+}
+
+/** Месяцы, когда хороши все места поездки. null — круглый год. */
+export function commonMonths(ids) {
+    const lists = ids.map((id) => placeById(id)?.months).filter(Boolean);
+    return lists.length ? lists.reduce((a, b) => a.filter((m) => b.includes(m))) : null;
+}
 
 /** Ближайшие по дороге места, куда логично заехать заодно. */
 export function nearbyPlaces(place, limit = 4) {

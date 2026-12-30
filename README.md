@@ -61,8 +61,8 @@ npx --prefix worker wrangler login   # один раз, откроется бр�
 npm run deploy                       # собрать и выложить
 ```
 
-**Чтобы каждый push в `main` выкладывался сам:** в панели Cloudflare откройте Workers & Pages → sapar → Settings → Builds →
-Connect и выберите репозиторий. Root directory: `worker`. Build command:
+**Выкладка идёт сама:** репозиторий подключён к Cloudflare, каждый push в `main` обновляет сайт. Настройки в панели:
+Workers & Pages → sapar → Settings → Builds. Root directory: `worker`. Build command:
 `npm ci --prefix ../frontend && npm run build --prefix ../frontend`. Deploy command: `npx wrangler deploy`.
 
 Остальные ветки сайт не меняют: Cloudflare собирает их отдельно и пишет тестовую ссылку в pull request. Их настройки —

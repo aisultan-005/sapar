@@ -46,7 +46,7 @@ export default function Sheet({ open, onClose, title, hint, children, footer, gu
         const start = (e) => {
             if (!phone() || e.touches.length !== 1 || el.dataset.leaving) return;
             const p = e.touches[0];
-            drag = { x: p.clientX, y0: p.clientY, y: p.clientY, lastY: p.clientY, lastT: e.timeStamp, v: 0, on: false, inBody: body.current?.contains(e.target), range: e.target.closest?.("input[type=range]") };
+            drag = { x: p.clientX, y0: p.clientY, y: p.clientY, lastY: p.clientY, path: [[e.timeStamp, p.clientY]], on: false, inBody: body.current?.contains(e.target), range: e.target.closest?.("input[type=range]") };
         };
         const move = (e) => {
             if (!drag || drag.range) return;
@@ -64,22 +64,25 @@ export default function Sheet({ open, onClose, title, hint, children, footer, gu
                 el.dataset.drag = "";
             }
             e.preventDefault();
-            drag.v = (p.clientY - drag.lastY) / Math.max(1, e.timeStamp - drag.lastT);
             drag.lastY = p.clientY;
-            drag.lastT = e.timeStamp;
+            // Скорость — по последним 100 мс: один запоздавший кадр не должен решать за человека
+            drag.path = [...drag.path.filter(([at]) => e.timeStamp - at <= 100), [e.timeStamp, p.clientY]];
             const shift = Math.max(0, p.clientY - drag.y);
             // Закрыть нельзя — окно поддаётся туго и возвращается
             const soft = latest.current.guard ? Math.min(48, shift * 0.25) : shift;
             el.style.setProperty("--shift", `${soft}px`);
             el.style.setProperty("--fade", String(Math.max(0, 1 - soft / el.offsetHeight)));
         };
-        const end = () => {
+        const end = (e) => {
             const d = drag;
             drag = null;
             if (!d?.on) return;
             const shift = Math.max(0, d.lastY - d.y);
+            const [at, from] = d.path[0];
+            // Палец замер перед тем, как отпустить, — это не смах
+            const speed = e.timeStamp - d.path.at(-1)[0] > 100 ? 0 : (d.lastY - from) / Math.max(1, d.path.at(-1)[0] - at);
             delete el.dataset.drag;
-            if (!latest.current.guard && (shift > el.offsetHeight * 0.3 || (d.v > 0.5 && d.lastY - d.y0 > 30))) leave();
+            if (!latest.current.guard && (shift > el.offsetHeight * 0.3 || (speed > 0.4 && d.lastY - d.y0 > 30))) leave();
             else {
                 el.style.setProperty("--shift", "0px");
                 el.style.setProperty("--fade", "1");

@@ -13,6 +13,8 @@ export default {
     notFound: "This page doesn't exist",
     toHome: "Go home",
     tagline: "routes across Kazakhstan",
+    loadAgain: "Loading again",
+    loadAgainHint: "The page will open by itself in a few seconds. Your route is safe on this device.",
     loadFail: "This screen didn't load",
     loadFailHint: "Check your connection and reload the page. Your route is safe on this device.",
     reload: "Reload",

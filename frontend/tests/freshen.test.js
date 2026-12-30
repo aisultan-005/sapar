@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { filesReady, noteReload, waitReady } from "../src/lib/freshen.js";
 
 const FILES = ["/icon-192.png", "/assets/index-a.js", "/assets/index-a.css", "/assets/MapScreen-a.js", "/assets/font.woff2"];
@@ -49,4 +50,11 @@ test("страница не перезагружается по кругу", () 
     assert.deepEqual([0, 1, 2, 3, 4].map((i) => noteReload(store, 1000 + i)), [true, true, true, false, false]);
     assert.equal(noteReload(store, 1000 + 4 * 60_000), true, "через несколько минут считаем заново");
     assert.equal(noteReload(null), false, "хранилища нет — сами не перезагружаем");
+});
+
+test("каждый отдельный кусок приложения грузится через lazyScreen", () => {
+    const src = new URL("../src/", import.meta.url);
+    const files = readdirSync(src, { recursive: true }).filter((f) => /\.jsx?$/.test(f) && !f.endsWith("freshen.js"));
+    const naked = files.filter((f) => /(?<![\w.])lazy\(/.test(readFileSync(new URL(f.replaceAll("\\", "/"), src), "utf8")));
+    assert.deepEqual(naked, []);
 });

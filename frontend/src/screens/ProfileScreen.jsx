@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import { ChevronRight, UserRound } from "lucide-react";
 import { showClerk } from "../constants/clerk.js";
 import { cityById } from "../data/cities.js";
@@ -9,13 +9,14 @@ import { placeBySlug } from "../data/places.js";
 import { roadsDate } from "../data/roads.js";
 import { useTitle } from "../hooks/usePage.js";
 import { LANGS, useLang } from "../i18n/LanguageContext.jsx";
+import { lazyScreen } from "../lib/freshen.js";
 import { useApp } from "../state/AppState.jsx";
 import { useSheets } from "../components/layout/AppShell.jsx";
 import Sheet from "../components/ui/Sheet.jsx";
 import { Segmented } from "../components/ui/controls.jsx";
 import Bars from "../components/guide/Bars.jsx";
 
-const ClerkAccount = lazy(() => import("../components/auth/ClerkAccount.jsx"));
+const ClerkAccount = lazyScreen(() => import("../components/auth/ClerkAccount.jsx"));
 
 function Credits({ onClose }) {
     const { t, L } = useLang();

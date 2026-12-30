@@ -22,6 +22,45 @@
             } catch (e) { /* хранилище недоступно — останется светлая */ }
         })();
     </script>
+    <script>
+        /* Не пришёл первый файл приложения: оно само ещё не запустилось, поэтому ждём и открываем страницу заново здесь.
+           Остальные экраны перезагружает src/lib/freshen.js */
+        (function () {
+            var busy = false;
+            var TEXT = {
+                "РУС": ["Загружаем Sapar ещё раз", "Не загрузилось. Проверьте интернет и обновите страницу."],
+                "ҚАЗ": ["Sapar қайта жүктелуде", "Жүктелмеді. Интернетті тексеріп, бетті жаңартыңыз."],
+                "ENG": ["Loading Sapar again", "It didn't load. Check your connection and reload the page."]
+            };
+            function say(i) {
+                var root = document.getElementById("root"), lang = "РУС";
+                if (!root || root.childElementCount && !root.querySelector("[data-wait]")) return;
+                try { lang = localStorage.getItem("sapar_lang") || lang; } catch (e) { /* останется русский */ }
+                root.innerHTML = '<p data-wait role="status" style="margin:38vh 24px 0;text-align:center;font:600 18px/1.4 system-ui,sans-serif"></p>';
+                root.firstChild.textContent = (TEXT[lang] || TEXT["РУС"])[i];
+                root.firstChild.style.color = document.documentElement.dataset.theme === "dark" ? "#E8F1F2" : "#10242B";
+            }
+            function again() {
+                var now = Date.now(), n = 0;
+                try {
+                    var old = JSON.parse(sessionStorage.getItem("sapar_boot") || "null");
+                    if (old && now - old.at < 180000) n = old.n;
+                    if (n >= 7) return say(1);
+                    sessionStorage.setItem("sapar_boot", JSON.stringify({ n: n + 1, at: now }));
+                } catch (e) { return say(1); }
+                say(0);
+                setTimeout(function () { location.reload(); }, 2000 + n * 1500);
+            }
+            addEventListener("error", function (e) {
+                var el = e.target;
+                var main = el && (el.tagName === "SCRIPT" ? /\/assets\//.test(el.src) : el.tagName === "LINK" && el.hasAttribute("data-main"));
+                if (!main || busy) return;
+                busy = true;
+                if (navigator.onLine) again();
+                else { say(1); addEventListener("online", again, { once: true }); }
+            }, true);
+        })();
+    </script>
 </head>
 <body>
 <div id="root"></div>

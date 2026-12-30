@@ -1,9 +1,10 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { showClerk } from "../../constants/clerk.js";
 import { useScrollMemory } from "../../hooks/usePage.js";
 import { useOnline } from "../../hooks/useMedia.js";
+import { lazyScreen } from "../../lib/freshen.js";
 import { useApp } from "../../state/AppState.jsx";
 import { useLang } from "../../i18n/LanguageContext.jsx";
 import HomeScreen from "../../screens/HomeScreen.jsx";
@@ -14,14 +15,14 @@ import Guide from "../guide/Guide.jsx";
 import LoadBoundary from "./LoadBoundary.jsx";
 import { BottomNav, TopBar } from "./Nav.jsx";
 
-const PlaceScreen = lazy(() => import("../../screens/PlaceScreen.jsx"));
-const MapScreen = lazy(() => import("../../screens/MapScreen.jsx"));
-const RouteScreen = lazy(() => import("../../screens/RouteScreen.jsx"));
-const SavedScreen = lazy(() => import("../../screens/SavedScreen.jsx"));
-const ProfileScreen = lazy(() => import("../../screens/ProfileScreen.jsx"));
-const SharedScreen = lazy(() => import("../../screens/SharedScreen.jsx"));
-const AuthScreen = lazy(() => import("../../screens/AuthScreen.jsx"));
-const NotFoundScreen = lazy(() => import("../../screens/NotFoundScreen.jsx"));
+const PlaceScreen = lazyScreen(() => import("../../screens/PlaceScreen.jsx"));
+const MapScreen = lazyScreen(() => import("../../screens/MapScreen.jsx"));
+const RouteScreen = lazyScreen(() => import("../../screens/RouteScreen.jsx"));
+const SavedScreen = lazyScreen(() => import("../../screens/SavedScreen.jsx"));
+const ProfileScreen = lazyScreen(() => import("../../screens/ProfileScreen.jsx"));
+const SharedScreen = lazyScreen(() => import("../../screens/SharedScreen.jsx"));
+const AuthScreen = lazyScreen(() => import("../../screens/AuthScreen.jsx"));
+const NotFoundScreen = lazyScreen(() => import("../../screens/NotFoundScreen.jsx"));
 
 const SheetsContext = createContext(null);
 export const useSheets = () => useContext(SheetsContext);
